@@ -15,3 +15,6 @@ Use assets/sfx_library/manifest.json to find imported sounds by relative path an
 
 ## Advanced visual mode
 Use `python scripts/auto.py input.mp4 --mode advanced --report visual-report.json --timeline cues.json --plan-only`. Inspect event evidence and refine cues using host vision before rendering. Local geometric candidates include hard cuts, flashes, fades, pans, zooms, rotations and foreground motion. Do not infer specific objects or actions from these estimates. Use a new output path for each run.
+
+## V2 Phase 1 (experimental)
+Use `python scripts/auto.py input.mp4 --mode intelligent --timeline v2-cues.json --report v2-report.json --plan-only` for metadata-ranked selection, intensity-aware gain, repetition penalties and sparse cues. Review before rendering. This is not semantic vision or perceptual audio analysis. Existing advanced mode remains available for comparison. Use distinct new output paths.
