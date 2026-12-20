@@ -1,6 +1,26 @@
 # Universal AI SFX Skill — V2.0
 Portable agent instructions plus a local FFmpeg mixer. Requires Python 3.10+ and FFmpeg/ffprobe on PATH. No Python packages or paid API needed for mixing.
 
+## Phase 2 local recognition
+
+Install Python 3.10+ and FFmpeg with ffprobe. From the repository root, run these setup commands once with internet access.
+
+```sh
+python -m pip install -r requirements-local.txt
+python scripts/local_vision.py --setup
+```
+
+The setup verifies SHA-256 digests for the [quantized CLIP ViT-B/32 files](https://huggingface.co/Xenova/clip-vit-base-patch32) and tokenizer (about 156 MB). Set SFX_MODEL_DIR to override the cache at ~/.cache/sfx-clip. Inference uses ONNX Runtime on CPU and requires no API key. Video frames stay on the machine. Use fresh output paths.
+
+```sh
+python scripts/auto.py input.mp4 --mode semantic --report review.json --timeline cues.json --plan-only
+python scripts/mix.py input.mp4 cues.json --output edited.mp4 --stem effects.wav
+```
+
+Inspect review.json before rendering. Local mode compares centre crops at about two frames per second to scene descriptions. A pair of confident frames and motion evidence can trigger a cue for pouring water, tap water, splashing, fire, frying, chopping, biting or graphic reveals. Scores are relative to the prompt set. Cropped objects, quick actions and graphics can be missed. Camera movement can trigger false positives. This is scene classification without bounding boxes. Use host observations for precise timing. Keep the existing advanced or intelligent mode for geometry alone.
+
+Six supplemental [CC0](https://creativecommons.org/publicdomain/zero/1.0/) Freesound recordings are indexed in [sounds.json](assets/sfx_library/phase2/sounds.json) for semantic mode. The index includes creator credits, original URLs, excerpt start times and hashes. These mono OGG excerpts were trimmed, faded and level-adjusted from HQ MP3 previews. The model weights are downloaded separately.
+
 ## Setup
 Clone or extract the repository. Run `python scripts/generate_demo.py` to generate four original synthetic demo sounds (whoosh, impact, pop, riser). Add your own licensed realistic sounds to assets/sfx_library.
 
