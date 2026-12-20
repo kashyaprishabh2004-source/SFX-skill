@@ -1,1 +1,62 @@
-# SFX-skill
+# Universal AI SFX Skill — V2.0
+Portable agent instructions plus a local FFmpeg mixer. Requires Python 3.10+ and FFmpeg/ffprobe on PATH. No Python packages or paid API needed for mixing.
+
+## Setup
+Clone or extract the repository. Run `python scripts/generate_demo.py` to generate four original synthetic demo sounds (whoosh, impact, pop, riser). Add your own licensed realistic sounds to assets/sfx_library.
+
+## Use with agents
+Give the host agent SKILL.md and access to the repository and video. Ask: “Analyze this video and add synchronized cinematic SFX. Preserve dialogue. No music.” The agent must have vision and shell access to complete the workflow. Claude Code, Codex, Gemini CLI and Cursor may use different skill installation conventions; this package does not install native integrations automatically.
+
+## Manual rendering
+Create a cue list like examples/cues.json, using actual timestamps. From the repository root run:
+
+```sh
+python scripts/mix.py input.mp4 examples/cues.json --output output.mp4 --stem sfx.wav
+```
+
+Use fresh output names. The video stream is copied without re-encoding; its codec must be compatible with the output container. The first original audio stream is mixed with SFX and encoded as AAC. A separate stereo 48 kHz 24-bit WAV stem is exported. Review levels and sync before publishing. No automatic dialogue isolation or ducking. Millisecond cue placement; not guaranteed frame-accurate detection. Example timestamps are illustrative. Semantic video analysis is delegated to the host agent; no built-in AI model, MCP server or realistic sound generation API is included.
+
+## Docker / GitHub Packages
+Upload the complete project, including `.github/workflows/publish.yml`, to main. The workflow builds, smoke-tests and publishes to GHCR using the built-in GITHUB_TOKEN. Check Actions for results. Set package visibility to Public in package settings if anonymous pulls are desired.
+
+```sh
+docker pull ghcr.io/kashyaprishabh2004-source/sfx-skill:latest
+docker run --rm -v "$(pwd):/work" ghcr.io/kashyaprishabh2004-source/sfx-skill:latest /work/input.mp4 /work/cues.json --output /work/output.mp4 --stem /work/sfx.wav
+```
+Use `--library /work/my-sounds` for a custom licensed library. The container mixes cues; video analysis still requires an external agent. For local builds use `docker build -t sfx-skill .` and substitute `sfx-skill` for the image name.
+
+## V2.0 automatic visual analysis
+Install dependencies: `pip install -r requirements.txt`. Run:
+
+```sh
+python scripts/auto.py input.mp4 --output output.mp4 --stem sfx.wav --timeline timeline.json
+```
+Local mode uses frame differences and optical flow to estimate cuts and motion onsets. It cannot identify food, fire, footsteps, camera movement types or semantic actions reliably. Use `--sensitivity 0.5` for fewer detections, up to `2` for more. Use `--plan-only` to inspect and edit the JSON before mixing. Static videos may produce no cues.
+
+Optional semantic mode: set `SFX_VISION_URL` to your trusted HTTPS OpenAI-compatible chat completions endpoint, `SFX_VISION_MODEL` to a vision-capable model supporting JSON output, and `SFX_VISION_API_KEY` to your key. Run the same command with `--mode vision`. This sends up to 24 sampled video frames to the configured provider; obtain permission for sensitive videos. API charges may apply. No key is bundled. This integration requires provider-specific testing and sampled frames can miss brief events. Only existing library sounds can be selected. Add licensed realistic effects for better results.
+
+Docker automatic mode:
+```sh
+docker run --rm -v "$(pwd):/work" ghcr.io/kashyaprishabh2004-source/sfx-skill:latest auto /work/input.mp4 --output /work/output.mp4 --stem /work/sfx.wav --timeline /work/timeline.json
+```
+For optional vision mode pass the three environment variables with Docker `-e` flags. Never commit API keys. Original audio is mixed, not isolated; review dialogue levels. Local detection and mixing are not guaranteed frame-accurate.
+
+## Library acquisition update
+See LIBRARY_PLAN.md and assets/sfx_library/sources.json. External audio not bundled; V2 engine retained.
+
+## Integrated CC0 library
+661 unique imported audio files (exact file hash), plus four synthetic demo sounds. See assets/sfx_library/manifest.json and licenses/ for provenance and original publisher metadata. Local mode selects imported whoosh/impact sounds when available; vision mode accepts nested paths. No subjective listening review performed. Target 1000 imported sounds; remaining 339.
+
+## 1,000 imported SFX update
+1,000 SHA-256-distinct imported WAV/OGG files plus four demo sounds. Includes 161 Owlish and 178 selected 800 Game Sound Effects files. Game pack bundled CC0 declaration and source IDs retained; upstream licenses not independently rechecked. Exact file hash deduplication is not acoustic deduplication. Food-specific coverage and listening review remain incomplete. Local mode detects cuts/motion; semantic selection requires configured vision mode.
+
+## Advanced local visual analysis
+Default auto mode now uses aspect-preserving sampled frames, histogram/pixel cut detection, forward-backward checked feature tracking and robust affine motion estimation. Candidate events: hard cut, flash, fade, pan, zoom, rotation, foreground motion. Selects matching imported categories with duration and peak filtering and avoids repeating sounds where possible.
+
+```bash
+python scripts/auto.py input.mp4 --mode advanced --report visual-report.json --timeline cues.json --plan-only
+python scripts/auto.py input.mp4 --mode advanced --report render-report.json --timeline render-cues.json --output edited.mp4 --stem effects.wav
+python tests/test_advanced.py
+```
+
+Report includes sampled timestamps, event evidence and limitations. This is heuristic geometry, not semantic recognition of food, objects, gestures, logos or specific actions. Timing is approximate for variable frame rate. External vision mode remains optional and requires credentials and permission; it has not been live tested. Legacy mode remains `--mode local`. Synthetic cut regression test included; real-world accuracy and other event types need validation.
