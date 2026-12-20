@@ -23,7 +23,7 @@ class SemanticTests(unittest.TestCase):
         for name in ('fireworks','sizzle','campfire','tap-water','coins-pour','pop-small-in'):
             f = self.root/(name+'.wav')
             f.touch()
-            manifest.append(dict(file=f.name, license='CC0', peak=.6, duration=.4))
+            manifest.append(dict(file=f.name, license='CC0', peak=.6, duration=.06 if name=='pop-small-in' else .4))
         (self.root/'manifest.json').write_text(json.dumps(manifest))
         self.report = dict(duration=10, events=[])
 
