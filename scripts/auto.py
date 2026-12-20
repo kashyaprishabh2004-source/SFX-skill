@@ -53,8 +53,8 @@ def main():
     source.add_argument('--observations',type=Path)
     source.add_argument('--send-frames',action='store_true')
     a=p.parse_args()
-    if (a.mode=='semantic') != bool(a.observations or a.send_frames):
-        p.error('Semantic mode requires either --observations FILE or --send-frames')
+    if a.mode!='semantic' and (a.observations or a.send_frames):
+        p.error('Use --mode semantic for observations or frame sharing')
     if a.observations and a.observations.resolve() in (a.output.resolve(),a.stem.resolve()):
         p.error('Keep observations separate from outputs')
     if not .5<=a.sensitivity<=2: p.error('Sensitivity must be .5 to 2')
@@ -68,9 +68,17 @@ def main():
         duration=report['duration']
         if a.mode=='semantic':
             import semantic
-            report['source']='endpoint' if a.send_frames else 'host'
-            rows=(semantic.recognize(a.video,duration) if a.send_frames else
-                  json.loads(a.observations.read_text(encoding='utf-8'))['observations'])
+            if a.send_frames:
+                report['source']='endpoint'
+                rows=semantic.recognize(a.video,duration)
+            elif a.observations:
+                report['source']='host'
+                rows=json.loads(a.observations.read_text(encoding='utf-8'))['observations']
+            else:
+                import local_vision
+                report['source']='local-clip'
+                rows=local_vision.recognize(a.video)
+                report['limitations'].append('Local CLIP labels are sampled scene hypotheses. Scores are relative to the prompt set.')
             cues=semantic.plan(report,a.library,rows)
         else:
             cues=select(report,a.library)

@@ -1,0 +1,68 @@
+[
+  {
+    "file": "phase2/fire-crackle.ogg",
+    "license": "CC0-1.0",
+    "source": "https://freesound.org/s/145774/",
+    "title": "crackling_fire_021012.wav by moxobna",
+    "preview": "https://cdn.freesound.org/previews/145/145774_43834-hq.mp3",
+    "start": 0.33,
+    "duration": 2.2,
+    "peak": 0.5620639324188232,
+    "sha256": "ea2918c35fc5ca8423a5621b4f84cdc01110c67b74ac8dd3c438c34ce7bd7944"
+  },
+  {
+    "file": "phase2/apple-bite.ogg",
+    "license": "CC0-1.0",
+    "source": "https://freesound.org/s/79243/",
+    "title": "Apple Biting and Chewing.wav by RoofDog",
+    "preview": "https://cdn.freesound.org/previews/79/79243_1227539-hq.mp3",
+    "start": 0.49,
+    "duration": 1.16,
+    "peak": 0.5725569128990173,
+    "sha256": "9a4b4510089ebb5c4de8e1900783335eb88ca97fc8abadf962ee32d7c6da614e"
+  },
+  {
+    "file": "phase2/water-pour.ogg",
+    "license": "CC0-1.0",
+    "source": "https://freesound.org/s/118559/",
+    "title": "Drink Pouring.wav by Antwash",
+    "preview": "https://cdn.freesound.org/previews/118/118559_2124559-hq.mp3",
+    "start": 1.55,
+    "duration": 1.9,
+    "peak": 0.6259585022926331,
+    "sha256": "d6ba32bfefad3248053f86b8d77fd88485984f3a8847d7cd6ff0e12e3d3a5e55"
+  },
+  {
+    "file": "phase2/wok-sizzle.ogg",
+    "license": "CC0-1.0",
+    "source": "https://freesound.org/s/402380/",
+    "title": "Sizzling in a wok by freemaster2",
+    "preview": "https://cdn.freesound.org/previews/402/402380_334103-hq.mp3",
+    "start": 0.89,
+    "duration": 2.1,
+    "peak": 0.5499555468559265,
+    "sha256": "af167994d555ae4a90eab1212af5b482511234fd15344a748653b8953d6bdec4"
+  },
+  {
+    "file": "phase2/knife-chop.ogg",
+    "license": "CC0-1.0",
+    "source": "https://freesound.org/s/850287/",
+    "title": "Chopping Carrots on Cutting Board With a Knife by Iman.Media",
+    "preview": "https://cdn.freesound.org/previews/850/850287_3091810-hq.mp3",
+    "start": 1.41,
+    "duration": 0.47733333333333333,
+    "peak": 0.6468815803527832,
+    "sha256": "1fb0f6b732752ac945a13fd247953e04f8e8a99563a9bc28e426a90644708321"
+  },
+  {
+    "file": "phase2/lettuce-chopping.ogg",
+    "license": "CC0-1.0",
+    "source": "https://freesound.org/s/125521/",
+    "title": "chopping-lettuce.wav by krissyeliot",
+    "preview": "https://cdn.freesound.org/previews/125/125521_2273305-hq.mp3",
+    "start": 0.22,
+    "duration": 0.5373333333333333,
+    "peak": 0.5730118751525879,
+    "sha256": "152b181e22638aeb70c664b6299d7ffcbf423f6423b26d841ea70663bdaeb72d"
+  }
+]

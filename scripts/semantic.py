@@ -99,6 +99,9 @@ def plan(report, library, observations):
         audit.append(dict(time=t, confidence=confidence, object=obj, action=action,
                           evidence=evidence, status='review'))
     manifest = json.loads((library/'manifest.json').read_text(encoding='utf-8'))
+    extra = library/'phase2'/'sounds.json'
+    if extra.is_file():
+        manifest.extend(json.loads(extra.read_text(encoding='utf-8')))
     root = library.resolve()
     chosen = []
     for row in sorted(audit, key=lambda r: -r['confidence']):
