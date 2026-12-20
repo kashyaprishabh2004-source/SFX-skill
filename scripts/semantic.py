@@ -116,7 +116,7 @@ def plan(report, library, observations):
                 words = set(re.findall('[a-z]+', f.stem.lower()))
                 if not any(set(a.split()) <= words for a in RULES[action]):
                     continue
-                if (m.get('license') and .08 <= d <= 5 and .005 <= peak <= 1
+                if (m.get('license') and (.03 if action == 'card_reveal' else .08) <= d <= 5 and .005 <= peak <= 1
                         and f.is_relative_to(root) and f.is_file()):
                     matches.append((abs(d-.8), m['file'], d, peak))
             except (TypeError, KeyError, ValueError, OSError):
