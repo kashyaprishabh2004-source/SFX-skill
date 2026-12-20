@@ -49,12 +49,14 @@ def vision(video, duration, library):
     return sorted(valid,key=lambda c:c['time'])[:100]
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('video',type=Path); p.add_argument('--mode',choices=['local','vision','advanced'],default='advanced'); p.add_argument('--sensitivity',type=float,default=1); p.add_argument('--library',type=Path,default=Path(os.environ.get('SFX_LIBRARY',str(Path(__file__).resolve().parents[1]/'assets/sfx_library')))); p.add_argument('--timeline',type=Path,default=Path('timeline.json')); p.add_argument('--output',type=Path,default=Path('output.mp4')); p.add_argument('--stem',type=Path,default=Path('sfx.wav')); p.add_argument('--report',type=Path); p.add_argument('--plan-only',action='store_true'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('video',type=Path); p.add_argument('--mode',choices=['local','vision','advanced','intelligent'],default='advanced'); p.add_argument('--sensitivity',type=float,default=1); p.add_argument('--library',type=Path,default=Path(os.environ.get('SFX_LIBRARY',str(Path(__file__).resolve().parents[1]/'assets/sfx_library')))); p.add_argument('--timeline',type=Path,default=Path('timeline.json')); p.add_argument('--output',type=Path,default=Path('output.mp4')); p.add_argument('--stem',type=Path,default=Path('sfx.wav')); p.add_argument('--report',type=Path); p.add_argument('--plan-only',action='store_true'); a=p.parse_args()
     if not .5<=a.sensitivity<=2: p.error('Sensitivity must be .5 to 2')
     if len({x.resolve() for x in (a.video,a.timeline,a.output,a.stem)})!=4 or a.timeline.exists(): p.error('Use distinct new output paths')
     if a.report and (a.report.exists() or a.report.resolve() in {x.resolve() for x in (a.video,a.timeline,a.output,a.stem)}): p.error('Use a distinct new report path')
-    if a.mode=='advanced':
+    if a.mode in ('advanced','intelligent'):
         from advanced import scan, select
+        if a.mode=='intelligent':
+            from intelligent import select
         report=scan(a.video,a.sensitivity); cues=select(report,a.library); duration=report['duration']
         if a.report:
             a.report.parent.mkdir(parents=True,exist_ok=True); a.report.write_text(json.dumps(report,indent=2))
