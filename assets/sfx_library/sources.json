@@ -1,0 +1,65 @@
+[
+  {
+    "name": "Wyzowl SFX Kit",
+    "url": "https://github.com/wyzowl/sfx-kit",
+    "license": "CC0-1.0",
+    "count": 320,
+    "review": "publisher declaration verified; files not inspected"
+  },
+  {
+    "name": "DAEDAL Whoosh Library",
+    "url": "https://daedal.art/resources/whoosh-library/",
+    "license": "CC0-1.0",
+    "count": 100,
+    "review": "publisher declaration verified; files not inspected"
+  },
+  {
+    "name": "Kenney Impact Sounds",
+    "url": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0-1.0",
+    "count": 130,
+    "review": "secondary evidence only; verify bundled license"
+  },
+  {
+    "name": "Kenney Interface Sounds",
+    "url": "https://kenney.nl/assets/interface-sounds",
+    "license": "CC0-1.0",
+    "count": 100,
+    "review": "secondary evidence only; verify bundled license"
+  },
+  {
+    "name": "Kenney Digital Audio",
+    "url": "https://kenney.nl/assets/digital-audio",
+    "license": "CC0-1.0",
+    "count": 60,
+    "review": "secondary evidence only; verify bundled license"
+  },
+  {
+    "name": "Kenney Sci-fi Sounds",
+    "url": "https://kenney.nl/assets/sci-fi-sounds",
+    "license": "CC0-1.0",
+    "count": 70,
+    "review": "secondary evidence only; verify bundled license"
+  },
+  {
+    "name": "Kenney UI Audio",
+    "url": "https://kenney.nl/assets/ui-audio",
+    "license": "CC0-1.0",
+    "count": 50,
+    "review": "secondary evidence only; verify bundled license"
+  },
+  {
+    "name": "Owlish Media Sound Effects",
+    "url": "https://opengameart.org/content/sound-effects-pack",
+    "license": "CC0-1.0",
+    "count": 161,
+    "review": "publisher declaration reported in prior review"
+  },
+  {
+    "name": "800 Game Sound Effects",
+    "url": "https://untamedpixels.itch.io/gamesoundeffects",
+    "license": "CC0-1.0",
+    "count": 178,
+    "review": "bundled declaration and source list inspected; upstream not independently checked"
+  }
+]
