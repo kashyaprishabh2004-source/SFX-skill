@@ -49,15 +49,31 @@ def vision(video, duration, library):
     return sorted(valid,key=lambda c:c['time'])[:100]
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('video',type=Path); p.add_argument('--mode',choices=['local','vision','advanced','intelligent'],default='advanced'); p.add_argument('--sensitivity',type=float,default=1); p.add_argument('--library',type=Path,default=Path(os.environ.get('SFX_LIBRARY',str(Path(__file__).resolve().parents[1]/'assets/sfx_library')))); p.add_argument('--timeline',type=Path,default=Path('timeline.json')); p.add_argument('--output',type=Path,default=Path('output.mp4')); p.add_argument('--stem',type=Path,default=Path('sfx.wav')); p.add_argument('--report',type=Path); p.add_argument('--plan-only',action='store_true'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('video',type=Path); p.add_argument('--mode',choices=['local','vision','advanced','intelligent','semantic'],default='advanced'); p.add_argument('--sensitivity',type=float,default=1); p.add_argument('--library',type=Path,default=Path(os.environ.get('SFX_LIBRARY',str(Path(__file__).resolve().parents[1]/'assets/sfx_library')))); p.add_argument('--timeline',type=Path,default=Path('timeline.json')); p.add_argument('--output',type=Path,default=Path('output.mp4')); p.add_argument('--stem',type=Path,default=Path('sfx.wav')); p.add_argument('--report',type=Path); p.add_argument('--plan-only',action='store_true'); source=p.add_mutually_exclusive_group()
+    source.add_argument('--observations',type=Path)
+    source.add_argument('--send-frames',action='store_true')
+    a=p.parse_args()
+    if (a.mode=='semantic') != bool(a.observations or a.send_frames):
+        p.error('Semantic mode requires either --observations FILE or --send-frames')
+    if a.observations and a.observations.resolve() in (a.output.resolve(),a.stem.resolve()):
+        p.error('Keep observations separate from outputs')
     if not .5<=a.sensitivity<=2: p.error('Sensitivity must be .5 to 2')
     if len({x.resolve() for x in (a.video,a.timeline,a.output,a.stem)})!=4 or a.timeline.exists(): p.error('Use distinct new output paths')
     if a.report and (a.report.exists() or a.report.resolve() in {x.resolve() for x in (a.video,a.timeline,a.output,a.stem)}): p.error('Use a distinct new report path')
-    if a.mode in ('advanced','intelligent'):
+    if a.mode in ('advanced','intelligent','semantic'):
         from advanced import scan, select
         if a.mode=='intelligent':
             from intelligent import select
-        report=scan(a.video,a.sensitivity); cues=select(report,a.library); duration=report['duration']
+        report=scan(a.video,a.sensitivity)
+        duration=report['duration']
+        if a.mode=='semantic':
+            import semantic
+            report['source']='endpoint' if a.send_frames else 'host'
+            rows=(semantic.recognize(a.video,duration) if a.send_frames else
+                  json.loads(a.observations.read_text(encoding='utf-8'))['observations'])
+            cues=semantic.plan(report,a.library,rows)
+        else:
+            cues=select(report,a.library)
         if a.report:
             a.report.parent.mkdir(parents=True,exist_ok=True); a.report.write_text(json.dumps(report,indent=2))
     else: cues,duration=analyze(a.video,a.sensitivity)
