@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+output/
+*.mp4
+*.mov
+*.wav
+
+!assets/sfx_library/**/*.wav
+!assets/sfx_library/*.wav

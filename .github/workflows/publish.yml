@@ -1,0 +1,34 @@
+name: Build and publish SFX container
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and smoke test
+        run: |
+          docker build -t sfx-test .
+          docker run --rm sfx-test --help
+          mkdir -p "$RUNNER_TEMP/sfx-test"
+          docker run --rm --entrypoint ffmpeg -v "$RUNNER_TEMP/sfx-test:/work" sfx-test -v error -f lavfi -i color=s=160x120:r=25 -t 3 -c:v mpeg4 /work/input.mp4
+          docker run --rm -v "$RUNNER_TEMP/sfx-test:/work" sfx-test /work/input.mp4 /opt/sfx/examples/cues.json --output /work/output.mp4 --stem /work/sfx.wav
+          test -s "$RUNNER_TEMP/sfx-test/output.mp4"
+          test -s "$RUNNER_TEMP/sfx-test/sfx.wav"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag sfx-test "$IMAGE:sha-${GITHUB_SHA}"
+          docker push "$IMAGE:sha-${GITHUB_SHA}"
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then TAG=latest; elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; else exit 0; fi
+          docker tag sfx-test "$IMAGE:$TAG"
+          docker push "$IMAGE:$TAG"
