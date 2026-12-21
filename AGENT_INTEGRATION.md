@@ -1,0 +1,3 @@
+# Agent integration
+
+Clone the repository and open its root in Codex or Claude Code. Project-local skills are provided in `.agents/skills/sfx-skill/` and `.claude/skills/sfx-skill/`. Start a new session after pulling changes. In Codex ask `$sfx-skill Add synchronized sound effects to input.mp4`; in Claude Code use `/sfx-skill Add synchronized sound effects to input.mp4`. Natural language requests can also trigger the skill. Install Python 3.10+, FFmpeg and dependencies per INSTALLATION.md. The skill is repository-local, not a marketplace plugin or MCP server. No PyPI account is needed. Review licence restrictions and cue timeline before rendering. Actual agent discovery and rendering must be tested in the respective client.
