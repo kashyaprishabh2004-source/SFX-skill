@@ -1,0 +1,314 @@
+{
+  "game800": {
+    "publisher": "https://untamedpixels.itch.io/gamesoundeffects",
+    "publisher_license": "CC0-1.0",
+    "sources": [
+      {
+        "id": "05",
+        "count": 4,
+        "source": "s05: Independent.nu (Submitted by qubodup ) — 4 Atmospheric ghostly loops",
+        "urls": [
+          "https://opengameart.org/content/4-atmospheric-ghostly-loops"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "06",
+        "count": 6,
+        "source": "s06: Independent.nu (Submitted by qubodup ) — 8 wet squish, slurp impacts",
+        "urls": [
+          "https://opengameart.org/content/8-wet-squish-slurp-impacts"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "07",
+        "count": 4,
+        "source": "s07: Iwan Gabovitch (Submitted by qubodup ) — Door open, door close",
+        "urls": [
+          "https://opengameart.org/content/door-open-door-close"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "08",
+        "count": 1,
+        "source": "s08: JaggedStone — Loopable Dungeon Ambience",
+        "urls": [
+          "https://opengameart.org/content/loopable-dungeon-ambience"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "09",
+        "count": 7,
+        "source": "s09: JaggedStone — Magic Spell SFX",
+        "urls": [
+          "https://opengameart.org/content/magic-spell-sfx"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "10",
+        "count": 1,
+        "source": "s10: Julien Matthey (Submitted by diligentcircle ) — Fireball",
+        "urls": [
+          "https://opengameart.org/content/fireball-1"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "17",
+        "count": 10,
+        "source": "s17: LokiF — Swamp Environment Audio",
+        "urls": [
+          "https://opengameart.org/content/swamp-environment-audio"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "20",
+        "count": 5,
+        "source": "s20: Luke.RUSTLTD — wind1",
+        "urls": [
+          "https://opengameart.org/content/wind1"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "21",
+        "count": 2,
+        "source": "s21: MentalSanityOff (Submitted by qubodup ) — Jump Landing Sound",
+        "urls": [
+          "https://opengameart.org/content/jump-landing-sound"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "23",
+        "count": 5,
+        "source": "s23: Ogrebane — Dark Ambiences",
+        "urls": [
+          "https://opengameart.org/content/dark-ambiences"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "25",
+        "count": 1,
+        "source": "s25: Ogrebane — Teleport Spell",
+        "urls": [
+          "https://opengameart.org/content/teleport-spell"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "28",
+        "count": 1,
+        "source": "s28: PagDev — Fireplace Sound loop",
+        "urls": [
+          "https://opengameart.org/content/fireplace-sound-loop"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "29",
+        "count": 8,
+        "source": "s29: Pixel-boy (Sparklin Labs) — Superpowers assets sound effects",
+        "urls": [
+          "https://opengameart.org/content/superpowers-assets-sound-effects",
+          "https://github.com/sparklinlabs/superpowers-asset-packs"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "30",
+        "count": 10,
+        "source": "s30: SubspaceAudio — 512 Sound Effects (8-bit style)",
+        "urls": [
+          "https://opengameart.org/content/512-sound-effects-8-bit-style"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "32",
+        "count": 25,
+        "source": "s32: Vehicle — Fantasy Sound Effects (Tinysized SFX)",
+        "urls": [
+          "https://opengameart.org/content/fantasy-sound-effects-tinysized-sfx"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "33",
+        "count": 1,
+        "source": "s33: artisticdude — Freeze Spell",
+        "urls": [
+          "https://opengameart.org/content/freeze-spell-0"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "35",
+        "count": 8,
+        "source": "s35: artisticdude — RPG Sound Pack",
+        "urls": [
+          "https://opengameart.org/content/rpg-sound-pack"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "39",
+        "count": 1,
+        "source": "s39: isaiah658 — Ambient Bird Sounds",
+        "urls": [
+          "https://opengameart.org/content/ambient-bird-sounds"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "40",
+        "count": 5,
+        "source": "s40: qubodup — 20 Rustles of dry leaves",
+        "urls": [
+          "https://opengameart.org/content/20-rustles-dry-leaves"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "41",
+        "count": 12,
+        "source": "s41: qubodup — Door Open, Door Close Set",
+        "urls": [
+          "https://opengameart.org/content/door-open-door-close-set"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "42",
+        "count": 1,
+        "source": "s42: qubodup — Energy Drain",
+        "urls": [
+          "https://opengameart.org/content/energy-drain"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "48",
+        "count": 7,
+        "source": "s48: rubberduck — 100 CC0 SFX",
+        "urls": [
+          "https://opengameart.org/content/100-cc0-sfx"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "49",
+        "count": 7,
+        "source": "s49: rubberduck — 100 CC0 SFX #2",
+        "urls": [
+          "https://opengameart.org/content/100-cc0-sfx-2"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "50",
+        "count": 5,
+        "source": "s50: rubberduck — 100 CC0 metal and wood SFX",
+        "urls": [
+          "https://opengameart.org/content/100-cc0-metal-and-wood-sfx"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "51",
+        "count": 3,
+        "source": "s51: rubberduck — 25 CC0 mud sfx",
+        "urls": [
+          "https://opengameart.org/content/25-cc0-mud-sfx"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "52",
+        "count": 6,
+        "source": "s52: rubberduck — 30 CC0 SFX loops",
+        "urls": [
+          "https://opengameart.org/content/30-cc0-sfx-loops"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "53",
+        "count": 10,
+        "source": "s53: rubberduck — 40 CC0 water / splash / slime SFX",
+        "urls": [
+          "https://opengameart.org/content/40-cc0-water-splash-slime-sfx"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "54",
+        "count": 3,
+        "source": "s54: rubberduck — 50 CC0 Sci-Fi SFX",
+        "urls": [
+          "https://opengameart.org/content/50-cc0-sci-fi-sfx"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "56",
+        "count": 14,
+        "source": "s56: rubberduck — 80 CC0 RPG SFX",
+        "urls": [
+          "https://opengameart.org/content/80-cc0-rpg-sfx"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "58",
+        "count": 1,
+        "source": "s58: syncopika — Bird chirping sounds",
+        "urls": [
+          "https://opengameart.org/content/bird-chirping-sounds"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "69",
+        "count": 3,
+        "source": "s69: legoluft (Submitted by qubodup ) — Atmospheric Interaction Sound Pack",
+        "urls": [
+          "https://opengameart.org/content/atmospheric-interaction-sound-pack"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      },
+      {
+        "id": "71",
+        "count": 1,
+        "source": "s71: Ylmir — Rain (loopable)",
+        "urls": [
+          "https://opengameart.org/content/rain-loopable"
+        ],
+        "status": "pack-declared; original source and binary identity pending"
+      }
+    ]
+  },
+  "owlish": {
+    "publisher": "https://opengameart.org/content/sound-effects-pack",
+    "status": "primary source inaccessible; archive identity pending",
+    "categories": {
+      "ambience": 3,
+      "cloth, rustle": 7,
+      "footsteps": 24,
+      "human": 20,
+      "impacts": 34,
+      "misc foley": 2,
+      "paper": 9,
+      "scifi": 10,
+      "technology": 8,
+      "ui": 40,
+      "water": 4
+    }
+  }
+}
