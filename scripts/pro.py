@@ -1,0 +1,260 @@
+"""Local frame-based graphics pass and dialogue-aware stereo mixer for short edits."""
+import argparse
+from fractions import Fraction
+import json
+import math
+from pathlib import Path
+import subprocess
+import wave
+
+import cv2
+import numpy as np
+import webrtcvad
+
+RATE = 48000
+
+
+def probe(video):
+    return json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams',
+        '-show_format','-of','json',str(video)]))
+
+
+def frames(video, w, h):
+    cmd = ['ffmpeg','-v','error','-nostdin','-threads','4','-i',str(video),
+           '-map','0:v:0','-vf',f'scale={w}:{h}','-fps_mode','passthrough',
+           '-pix_fmt','gray','-f','rawvideo','-']
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE) as proc:
+        while True:
+            buf = proc.stdout.read(w*h)
+            if not buf:
+                break
+            yield np.frombuffer(buf,np.uint8).reshape(h,w)
+        if proc.wait():
+            raise ValueError('Video decoding failed')
+
+
+def line_mask(gray):
+    # Bright, compact text bands. Track their position independently of the background.
+    mask = gray > 232
+    ys = np.flatnonzero(mask.sum(1)>6)
+    rows = []
+    for band in np.split(ys, np.flatnonzero(np.diff(ys)>2)+1):
+        if len(band)<7 or len(band)>34:
+            continue
+        y = band[0]
+        roi = mask[y:band[-1]+1]
+        xs = np.flatnonzero(roi.any(0))
+        width = xs[-1]-xs[0]+1
+        if not 26 <= width < gray.shape[1]*.78:
+            continue
+        ink = roi[:,xs[0]:xs[-1]+1]
+        if not .11 < ink.mean() < .87:
+            continue
+        thumb = cv2.resize(ink.astype('float32'),(64,16),interpolation=cv2.INTER_AREA)
+        rows.append((int(y),int(xs[0]),int(width),thumb))
+    return rows
+
+
+def inspect(stream, fps):
+    prev = None
+    history, motion, changes, reveals, pans = [], [], [], [], []
+    for n, gray in enumerate(stream):
+        rows = line_mask(gray)
+        diff = cv2.absdiff(gray,prev).mean() if prev is not None else 0
+        motion.append(diff)
+        pan = 0.
+        if diff>4 and prev is not None:
+            shift, response = cv2.phaseCorrelate(prev.astype('float32'),gray.astype('float32'))
+            if response>.12:
+                pan = float(np.clip(shift[0]/12,-1,1))
+        pans.append(pan)
+        if diff<4 and history:
+            for y,x,width,ink in rows:
+                match = [r for r in history[-1] if abs(r[0]-y)<4 and abs(r[1]-x)<6 and abs(r[2]-width)<7]
+                if match:
+                    delta = np.abs(match[0][3]-ink)
+                    # A changing group of glyphs alongside a stable suffix.
+                    if delta[:,:31].mean()>.050 and delta[:,35:].mean()<.035 and width>=55:
+                        changes.append((n,y))
+                elif width>44 and not any(abs(r[0]-y)<10 for old in history for r in old):
+                    reveals.append((n,y))
+        history.append(rows)
+        history = history[-max(2,round(.25*fps)):]
+        prev = gray
+    events = []
+    m = np.array(motion)
+    if not len(m):
+        raise ValueError('No video frames')
+    for n in np.argsort(-m):
+        n = int(n)
+        if m[n]<max(5.5,np.median(m)*2.1):
+            break
+        if any(abs(e['frame']-n)<1.65*fps for e in events):
+            continue
+        if m[n]<25 and np.count_nonzero(m[max(0,n-3):n+4]>4)<3:
+            continue
+        events.append(dict(frame=n,kind='cut' if m[n]>28 else 'sweep',
+                           pan=float(np.median(pans[max(0,n-2):n+3])),change=round(float(m[n]),2)))
+    # Validate candidates across multiple frames, then keep one accent per run.
+    for n,y in changes:
+        group = [i for i,j in changes if n<=i<n+.75*fps and abs(j-y)<6]
+        if len(set(group))>=3 and group[-1]-n>=.13*fps and all(
+                abs(n-e['frame'])>fps*(3.5 if e['kind']=='counter' else .45) for e in events):
+            events.append(dict(frame=n,kind='counter',ticks=sorted(set(group))))
+    for n,y in reveals:
+        if all(abs(n-e['frame'])>fps*(1.6 if e['kind']=='reveal' else .65) for e in events):
+            events.append(dict(frame=n,kind='reveal'))
+    return sorted(events,key=lambda e:e['frame'])
+
+
+def pcm(path, rate=RATE, limit=None):
+    cmd = ['ffmpeg','-v','error','-nostdin','-i',str(path),'-map','0:a:0']
+    if limit:
+        cmd += ['-t',str(limit)]
+    data = subprocess.check_output(cmd+['-ar',str(rate),'-ac','1','-f','s16le','-'])
+    return np.frombuffer(data,'<i2')
+
+
+def speech(video):
+    samples = pcm(video,16000)
+    detector = webrtcvad.Vad(2)
+    flags = [detector.is_speech(samples[i:i+480].tobytes(),16000)
+             for i in range(0,len(samples)-479,480)]
+    if not flags:
+        return np.zeros(1)
+    # Extend speech by 60 ms before and 150 ms after, then smooth the envelope.
+    expanded = np.max(np.lib.stride_tricks.sliding_window_view(
+        np.pad(np.array(flags,float),(5,2)),8),axis=1)
+    return np.convolve(np.pad(expanded,2,mode='edge'),[.1,.2,.4,.2,.1],mode='valid')
+
+
+POOLS = {
+    'sweep': ('whooshes/whoosh-medium-soft','swipes/swipe-medium-soft',
+              'whooshes/whoosh-medium-medium','swishes-and-zips/swish-soft',
+              'whooshes/whoosh-fast-soft','swipes/swipe-slow-soft'),
+    'reveal': ('pops/pop-small-in','pops/pop-medium-in','pops/pop-large-in'),
+    'counter': ('interface/click-button-soft','interface/click-tap-medium','interface/click-button-medium'),
+    'cut': ('impacts/impact-medium-soft','impacts/impact-light-firm','impacts/impact-heavy-soft'),
+    'accent': ('impacts/impact-deep-soft','impacts/impact-medium-soft','impacts/impact-light-soft'),
+}
+TARGET = {'sweep':-25,'reveal':-26,'counter':-32,'cut':-26,'accent':-32}
+
+
+def sequence(events, fps):
+    layers = []
+    for event in events:
+        kind = event['kind']
+        n = event['frame']
+        if kind=='counter':
+            last = -math.inf
+            for tick in event['ticks']:
+                if tick-last >= .09*fps:
+                    layers.append((tick,kind,0))
+                    last = tick
+        else:
+            layers.append((n,kind,event.get('pan',0)))
+            if kind=='sweep' and event['change']>=12:
+                layers.append((n+round(.115*fps),'accent',0))
+    return sorted(layers)
+
+
+def build(events, fps, length, root, envelope, base=()):
+    catalog = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
+    if (root/'phase2/sounds.json').is_file():
+        catalog.extend(json.loads((root/'phase2/sounds.json').read_text(encoding='utf-8')))
+    allowed = {x['file'] for x in catalog if x.get('license')}
+    layers = [(frame,kind,pan,None) for frame,kind,pan in sequence(events,fps)]
+    for c in base:
+        n = round(c['time']*fps)
+        if c.get('reason') in ('card_reveal','cut','reveal','counter','sweep','accent'):
+            continue
+        if any(abs(n-f)<.35*fps for f,*_ in layers):
+            continue
+        layers.append((n,'original',0,c['file']))
+    mix = np.zeros((round(length*RATE),2),np.float32)
+    cues, cache, recent = [], {}, {}
+    root = root.resolve()
+    for frame,kind,direction,custom in sorted(layers):
+        names = [custom] if custom else ['wyzowl/'+s+'.wav' for s in POOLS[kind]]
+        options = [s for s in names if s in allowed and (root/s).resolve().is_relative_to(root)
+                   and (root/s).is_file()]
+        if not options:
+            raise ValueError('Missing licensed audio for '+kind)
+        name = min(options,key=lambda s:recent.get(s,-1))
+        recent[name] = frame
+        if name not in cache:
+            cache[name] = pcm(root/name,limit=5).astype(np.float32)/32768
+        x = cache[name]
+        if not x.size or not np.any(x):
+            raise ValueError('Empty or silent effect: '+name)
+        anchor = round(frame*RATE/fps)
+        peak = int(np.argmax(np.abs(x))) if not custom else 0
+        start = max(0,anchor-peak)
+        if start>=len(mix):
+            continue
+        a = x[max(0,peak-anchor):][:len(mix)-start].copy()
+        if not len(a):
+            continue
+        fade = min(len(a)//4,round(.012*RATE))
+        if fade:
+            a[-fade:] *= np.linspace(1,0,fade)
+        t = (start+np.arange(len(a)))/RATE
+        duck = 5*np.interp(t/.03,np.arange(len(envelope)),envelope)
+        active = x[np.abs(x)>.1*np.max(np.abs(x))]
+        gain = min(6, TARGET.get(kind,-26)-20*np.log10(np.sqrt(np.mean(active**2))),
+                   -11-20*np.log10(np.max(np.abs(x))))
+        a *= 10**((gain-duck)/20)
+        pan = np.linspace(-.42*direction,.42*direction,len(a))
+        mix[start:start+len(a),0] += a*np.sqrt(1-pan)
+        mix[start:start+len(a),1] += a*np.sqrt(1+pan)
+        cues.append(dict(time=round(start/RATE,6),file=name,reason=kind,frame=frame,
+                         duration=round(len(a)/RATE,6),gain_db=round(float(gain),2),
+                         duck_db=round(float(duck.mean()),2),pan_end=round(float(pan[-1]),3)))
+    mix *= min(1.,.8/max(.001,float(np.max(np.abs(mix)))))
+    return mix,cues
+
+
+def render(video, stem, output, audio, mix):
+    with wave.open(str(stem),'wb') as w:
+        w.setparams((2,2,RATE,0,'NONE',''))
+        w.writeframes((mix*32767).astype('<i2').tobytes())
+    source = ('[0:a:0]apad[bed];[1:a][bed]amix=inputs=2:duration=first:normalize=0,'
+              if audio else '[1:a]')
+    mastering = ('loudnorm=I=-14:TP=-1.8:LRA=9' if len(mix)>=3*RATE and np.any(mix)
+                 else 'alimiter=limit=0.8:level=0:latency=1')
+    filters = source+mastering+',aresample=48000[out]'
+    subprocess.run(['ffmpeg','-v','error','-n','-nostdin','-i',str(video),'-i',str(stem),
+                    '-filter_complex',filters,'-map','0:v:0','-map','[out]','-c:v','copy',
+                    '-c:a','aac','-b:a','256k','-t',str(len(mix)/RATE),str(output)],check=True)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('video',type=Path)
+    p.add_argument('--library',type=Path,default=Path(__file__).resolve().parents[1]/'assets/sfx_library')
+    p.add_argument('--base',type=Path,help='Optional semantic timeline from auto.py')
+    p.add_argument('--out',type=Path,default=Path('pro-edit'),help='New output directory')
+    a = p.parse_args()
+    if a.out.exists():
+        p.error('Choose a new output directory')
+    info = probe(a.video)
+    v = next(x for x in info['streams'] if x['codec_type']=='video')
+    audio = any(x['codec_type']=='audio' for x in info['streams'])
+    fps = float(Fraction(v['avg_frame_rate']))
+    length = float(v.get('duration') or info['format']['duration'])
+    scale = 640/max(v['width'],v['height'])
+    cv2.setNumThreads(2)
+    events = inspect(frames(a.video,round(v['width']*scale),round(v['height']*scale)),fps)
+    env = speech(a.video) if audio else np.zeros(1)
+    base = json.loads(a.base.read_text(encoding='utf-8')) if a.base else []
+    mix,cues = build(events,fps,length,a.library,env,base)
+    a.out.mkdir(parents=True)
+    (a.out/'timeline.json').write_text(json.dumps(cues,indent=2))
+    report = dict(fps=fps,duration=length,events=events,speech_fraction=float(np.mean(env>.5)))
+    (a.out/'analysis.json').write_text(json.dumps(report,indent=2))
+    render(a.video,a.out/'effects.wav',a.out/'final.mp4',audio,mix)
+    print(f'{len(cues)} layers rendered in {a.out}')
+
+
+if __name__=='__main__':
+    main()

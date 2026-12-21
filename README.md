@@ -9,6 +9,19 @@ Local-first sound-effect planning and FFmpeg mixing for video editors and AI age
 The repository contains 1,010 audio paths: 1,000 imported base sounds, six supplemental excerpts and four synthetic demos. Some upstream licence checks remain pending; consult the audit before redistribution.
 Portable agent instructions plus a local FFmpeg mixer. Requires Python 3.10+ and FFmpeg/ffprobe on PATH. No Python packages or paid API needed for mixing.
 
+## Dialogue-aware motion graphics mix
+
+For short, constant-frame-rate map animations and infographics, run the following from the repository root with FFmpeg and ffprobe on PATH.
+
+```sh
+python -m pip install -r requirements.txt
+python scripts/pro.py input.mp4 --out pro-edit
+```
+
+Use the original video before effects and a fresh output directory. The command writes final.mp4, a stereo effects.wav stem, timeline.json and analysis.json. For a combined workflow, first run auto.py with --mode semantic --plan-only, then supply its timeline with --base timeline.json. The graphics pass replaces card guesses and prioritizes graphics near coincident cues. It rebalances retained assets. Its timeline records effect start times, anchor frames and average ducking. Use the rendered stem to preserve dynamic gain and panning.
+
+The graphics pass looks for bright text bands, changing glyphs alongside a stable suffix, and motion peaks. It estimates counter activity without reading numeric values. Review ticks, reveals and quick camera movement for false positives. A rotating sound pool, directional sweeps and light impact layers follow these candidates. WebRTC VAD lowers effects by up to 5 dB during likely speech. Music may trigger it. FFmpeg targets -14 LUFS and -1.8 dBTP before AAC encoding. Clips shorter than three seconds or without active effects use a limiter alone. Check the encoded file before delivery. Frame timing is approximate for variable frame rate. Processing holds the effects stem in memory.
+
 ## Phase 2 local recognition
 
 Install Python 3.10+ and FFmpeg with ffprobe. From the repository root, run these setup commands once with internet access.
@@ -96,3 +109,4 @@ See [package installation and CLI guide](PACKAGE.md). Install from the repositor
 ## Codex and Claude Code
 
 Repository-local agent skills are available. See [agent integration guide](AGENT_INTEGRATION.md) for setup, invocation and limitations.
+
