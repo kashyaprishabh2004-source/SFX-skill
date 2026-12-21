@@ -158,7 +158,58 @@ def sequence(events, fps):
     return sorted(layers)
 
 
-def build(events, fps, length, root, envelope, base=()):
+def balance(layers, events, fps, envelope, bed):
+    """Choose sparse anchors first, then admit supporting accents."""
+    strength = {e['frame']:e.get('change',0) for e in events if e['kind']=='sweep'}
+    first = {tick:e['frame'] for e in events if e['kind']=='counter' for tick in e['ticks']}
+    priority = {'cut':0,'original':1,'sweep':2,'counter':3,'reveal':4,'accent':5}
+    selected, decisions, used = [], [], set()
+    levels = {}
+    samples = np.asarray(bed,dtype=np.float32)/32768
+    if samples.size:
+        # Ignore silent tails when estimating the normal programme level.
+        blocks = np.pad(samples,(0,(-len(samples))%1600)).reshape(-1,1600)
+        rms = np.sqrt(np.mean(blocks**2,axis=1))
+        reference = max(.003,float(np.percentile(rms,70)))
+    for item in sorted(layers,key=lambda x:(priority[x[1]],-strength.get(x[0],0),x[0])):
+        n,kind,_,_ = item
+        t = n/fps
+        voice = float(np.interp(t/.03,np.arange(len(envelope)),envelope))
+        trim = {'counter':-3,'reveal':-2,'accent':-2}.get(kind,0)
+        reason = None
+        if samples.size:
+            mid = round(t*16000)
+            window = samples[max(0,mid-960):mid+960]
+            local = float(np.sqrt(np.mean(window**2))) if window.size else 0.
+            ratio = local/reference
+            if ratio<.15 and kind in ('counter','reveal','accent'):
+                reason = 'quiet passage'
+            trim += max(-6,min(0,20*math.log10(max(.001,ratio))))
+        if kind=='accent':
+            parent = n-round(.115*fps)
+            if strength.get(parent,0)<(17 if voice>.5 else 14) or not any(
+                    x[0]==parent and x[1]=='sweep' for x in selected):
+                reason = 'no strong parent sweep'
+        elif kind=='sweep' and strength.get(n,0)<(9 if voice>.5 else 7):
+            reason = 'weak motion'
+        elif kind=='counter' and first[n] in used:
+            reason = 'count already marked'
+        if kind!='accent':
+            radius = .95 if voice>.5 else .65
+            if any(abs(x[0]-n)<radius*fps for x in selected):
+                reason = 'near stronger cue'
+            if kind=='counter' and any(x[1]=='counter' and abs(x[0]-n)<2.1*fps for x in selected):
+                reason = 'recent tick'
+        if not reason:
+            selected.append(item)
+            levels[n,kind] = trim
+            if kind=='counter':
+                used.add(first[n])
+        decisions.append(dict(frame=n,kind=kind,decision=reason or 'keep',trim_db=round(trim,2)))
+    return selected,levels,decisions
+
+
+def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None):
     catalog = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
     if (root/'phase2/sounds.json').is_file():
         catalog.extend(json.loads((root/'phase2/sounds.json').read_text(encoding='utf-8')))
@@ -171,6 +222,11 @@ def build(events, fps, length, root, envelope, base=()):
         if any(abs(n-f)<.35*fps for f,*_ in layers):
             continue
         layers.append((n,'original',0,c['file']))
+    levels = {}
+    if bed is not None:
+        layers,levels,decisions = balance(layers,events,fps,envelope,bed)
+        if audit is not None:
+            audit.extend(decisions)
     mix = np.zeros((round(length*RATE),2),np.float32)
     cues, cache, recent = [], {}, {}
     root = root.resolve()
@@ -203,6 +259,7 @@ def build(events, fps, length, root, envelope, base=()):
         active = x[np.abs(x)>.1*np.max(np.abs(x))]
         gain = min(6, TARGET.get(kind,-26)-20*np.log10(np.sqrt(np.mean(active**2))),
                    -11-20*np.log10(np.max(np.abs(x))))
+        gain += levels.get((frame,kind),0)
         a *= 10**((gain-duck)/20)
         pan = np.linspace(-.42*direction,.42*direction,len(a))
         mix[start:start+len(a),0] += a*np.sqrt(1-pan)
@@ -235,6 +292,7 @@ def main():
     p.add_argument('--base',type=Path,help='Optional semantic timeline from auto.py')
     p.add_argument('--out',type=Path,default=Path('pro-edit'),help='New output directory')
     p.add_argument('--intelligence',action='store_true',help='Enable local Silero VAD and numeric OCR')
+    p.add_argument('--balanced', action='store_true', help='Reduce repetitions and leave quiet passages clear')
     a = p.parse_args()
     if a.out.exists():
         p.error('Choose a new output directory')
@@ -256,10 +314,14 @@ def main():
         events = inspect(stream,fps)
         env = speech(a.video) if audio else np.zeros(1)
     base = json.loads(a.base.read_text(encoding='utf-8')) if a.base else []
-    mix,cues = build(events,fps,length,a.library,env,base)
+    decisions = []
+    bed = (pcm(a.video,16000) if audio else []) if a.balanced else None
+    mix,cues = build(events,fps,length,a.library,env,base,bed=bed,audit=decisions)
     a.out.mkdir(parents=True)
     (a.out/'timeline.json').write_text(json.dumps(cues,indent=2))
     report = dict(intelligence=a.intelligence,fps=fps,duration=length,events=events,speech_fraction=float(np.mean(env>.5)))
+    if a.balanced:
+        report['decisions'] = decisions
     (a.out/'analysis.json').write_text(json.dumps(report,indent=2))
     render(a.video,a.out/'effects.wav',a.out/'final.mp4',audio,mix)
     print(f'{len(cues)} layers rendered in {a.out}')
