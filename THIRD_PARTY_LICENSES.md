@@ -29,3 +29,7 @@ The four previously pending Freesound source pages explicitly display Creative C
 - Iman.Media, Chopping Carrots: https://freesound.org/people/Iman.Media/sounds/850287/
 
 Owlish secondary evidence: https://getassetpack.com/creator/OwlishMedia lists Sound Effects Pack as CC0; https://uncommonear.com/creators/owlishmedia lists 154 CC0 tracks. Neither establishes identity of all 161 bundled files. Primary page remains inaccessible. Game800 individual source mapping and binary provenance remain pending. No assets were removed or relicensed. Do not represent this audit as complete legal clearance.
+
+## Automated checks
+
+See [source audit](assets/sfx_library/source_audit.json) for all 32 Game800 source groups and Owlish category counts. Run `python scripts/verify_assets.py` to compare indexed files with recorded SHA-256 hashes and check declared licenses. `--strict` fails while the 339 pending files remain. This is not a legal clearance tool. See [replacement plan](REPLACEMENT_PLAN.md). The four demo hashes are excluded. CI execution results must be checked separately.
