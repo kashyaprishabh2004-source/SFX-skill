@@ -88,3 +88,7 @@ python tests/test_advanced.py
 ```
 
 Report includes sampled timestamps, event evidence and limitations. This is heuristic geometry, not semantic recognition of food, objects, gestures, logos or specific actions. Timing is approximate for variable frame rate. External vision mode remains optional and requires credentials and permission; it has not been live tested. Legacy mode remains `--mode local`. Synthetic cut regression test included; real-world accuracy and other event types need validation.
+
+## Installable Python package
+
+See [package installation and CLI guide](PACKAGE.md). Install from the repository with `python -m pip install .` or `python -m pip install ".[semantic]"`. Use `sfx-skill --help`. Audio is not bundled in the Python distribution; provide `--library` or `SFX_LIBRARY`. PyPI publication is not yet performed.
