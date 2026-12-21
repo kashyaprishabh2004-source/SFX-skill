@@ -234,6 +234,7 @@ def main():
     p.add_argument('--library',type=Path,default=Path(__file__).resolve().parents[1]/'assets/sfx_library')
     p.add_argument('--base',type=Path,help='Optional semantic timeline from auto.py')
     p.add_argument('--out',type=Path,default=Path('pro-edit'),help='New output directory')
+    p.add_argument('--intelligence',action='store_true',help='Enable local Silero VAD and numeric OCR')
     a = p.parse_args()
     if a.out.exists():
         p.error('Choose a new output directory')
@@ -244,13 +245,21 @@ def main():
     length = float(v.get('duration') or info['format']['duration'])
     scale = 640/max(v['width'],v['height'])
     cv2.setNumThreads(2)
-    events = inspect(frames(a.video,round(v['width']*scale),round(v['height']*scale)),fps)
-    env = speech(a.video) if audio else np.zeros(1)
+    stream = frames(a.video,round(v['width']*scale),round(v['height']*scale))
+    if a.intelligence:
+        import perception
+        env = perception.voice(pcm(a.video,16000)) if audio else np.zeros(1)
+        rows = []
+        events = inspect(perception.scan(stream,fps,rows),fps)
+        events = perception.refine(events,rows,fps)
+    else:
+        events = inspect(stream,fps)
+        env = speech(a.video) if audio else np.zeros(1)
     base = json.loads(a.base.read_text(encoding='utf-8')) if a.base else []
     mix,cues = build(events,fps,length,a.library,env,base)
     a.out.mkdir(parents=True)
     (a.out/'timeline.json').write_text(json.dumps(cues,indent=2))
-    report = dict(fps=fps,duration=length,events=events,speech_fraction=float(np.mean(env>.5)))
+    report = dict(intelligence=a.intelligence,fps=fps,duration=length,events=events,speech_fraction=float(np.mean(env>.5)))
     (a.out/'analysis.json').write_text(json.dumps(report,indent=2))
     render(a.video,a.out/'effects.wav',a.out/'final.mp4',audio,mix)
     print(f'{len(cues)} layers rendered in {a.out}')
