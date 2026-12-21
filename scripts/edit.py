@@ -133,8 +133,9 @@ def main():
     if not 0<fps or not 0<duration:
         p.error('Invalid video timing')
     words = []
+    loudness = None
     if has_audio:
-        run.stage('source-audio',lambda:audio.analyze(src))
+        loudness = run.stage('source-audio',lambda:audio.analyze(src))['integrated_lufs']
         run.stage('trim-proposal',lambda:trim.plan(trim.probe(src),trim.detect(src)))
         if a.model:
             transcript = run.stage('transcript',lambda:speech_intelligence.transcribe(src,a.model,a.language))
@@ -142,7 +143,7 @@ def main():
             run.stage('retakes',lambda:retake_detection.detect(transcript['dialogue']))
     if a.reference:
         run.stage('benchmark',lambda:pipeline.compare(src,a.reference))
-    events = run.stage('graphics',lambda:graphics(src,fps,v['width'],v['height'],use_ocr))
+    events = run.stage('graphics',lambda:graphics(src,fps,*pro.display_size(v),use_ocr))
     motion = run.stage('motion',lambda:motion_graphics.propose(motion_graphics.frames(src,10)))
     observations = run.stage('objects',lambda:local_vision.recognize(src) if use_clip else [])
     bed = pro.pcm(src,16000) if has_audio else np.array([],dtype=np.int16)
@@ -150,6 +151,9 @@ def main():
     env = protect(env,words)
     scene = dict(events=[],duration=duration)
     base = semantic.plan(scene,root,observations)
+    for cue in base:
+        if cue['reason']=='card_reveal':
+            cue['reason']='confirmed_card'
     # Keep action-specific sounds ahead of generic motion in the same time window.
     events = [e for e in events if not any(abs(e['frame']/fps-c['time'])<.4 for c in base)]
     for cue in pipeline.select_assets(motion,root):
@@ -162,17 +166,18 @@ def main():
             continue
         base.append(cue)
     decisions = []
+    trim_db = max(-24., min(0., loudness+18)) if loudness is not None and loudness>-65 else 0.
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         tmp = Path(tmp)
         mix,cues = pro.build(events,fps,duration,root,env,base,bed=bed,audit=decisions,
-                             studio_mode=True,scratch=tmp/'mix.f32')
+                             studio_mode=True,scratch=tmp/'mix.f32',bed_trim_db=trim_db)
         save(out/'timeline.json',cues)
-        save(out/'analysis.json',dict(features=features,actions=scene.get('observations',[]),
+        save(out/'analysis.json',dict(features=features,bed_trim_db=trim_db,actions=scene.get('observations',[]),
              speech_fraction=float(np.mean(env>.5)),decisions=decisions,duration=duration,
              library_entries=len(json.loads(manifest.read_text(encoding='utf8')))))
         print('Rendering',len(cues),'effects',flush=True)
         try:
-            pro.render(src,tmp/'effects.wav',tmp/'final.mp4',has_audio,mix)
+            pro.render(src,tmp/'effects.wav',tmp/'final.mp4',has_audio,mix,master_source=loudness is not None and loudness>-65)
         finally:
             del mix
         qc = studio.check(tmp/'final.mp4',duration)

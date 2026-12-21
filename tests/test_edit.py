@@ -52,3 +52,8 @@ class EditTests(unittest.TestCase):
                             '--out',str(out),'--library',d,'--vision','off'],check=True)
             self.assertTrue((out/'final.mp4').is_file())
             self.assertEqual(json.loads((out/'timeline.json').read_text()),[])
+
+    def test_phone_rotation(self):
+        v=dict(width=848,height=480,side_data_list=[dict(rotation=-90)])
+        self.assertEqual(edit.pro.display_size(v),(480,848))
+        self.assertEqual(edit.pro.display_size(dict(width=848,height=480)),(848,480))
