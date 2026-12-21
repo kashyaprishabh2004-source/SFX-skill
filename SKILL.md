@@ -5,6 +5,19 @@ description: Analyze video and add synchronized sound effects using a local audi
 # Universal SFX skill
 Inspect the video using the host agent's vision tools or extracted frames. Identify visible actions, cuts and motion with timestamps. Choose matching licensed local audio or generate the included synthetic demo effects. Write a JSON array of cues containing time (seconds), file (relative to library), gain_db (default -18), and optional duration (seconds). Never invent events or claim to have inspected unavailable video. Use restrained effects, preserve dialogue and do not add music unless requested. Run the mixer as described in README.md. Review the result and adjust cues. Report missing assets and limitations. If vision or shell access is unavailable, ask for a timeline or provide commands rather than claiming a rendered result.
 
+## Dialogue-aware motion graphics mix
+
+For short, constant-frame-rate map animations and infographics, run the following from the repository root with FFmpeg and ffprobe on PATH.
+
+```sh
+python -m pip install -r requirements.txt
+python scripts/pro.py input.mp4 --out pro-edit
+```
+
+Use the original video before effects and a fresh output directory. The command writes final.mp4, a stereo effects.wav stem, timeline.json and analysis.json. For a combined workflow, first run auto.py with --mode semantic --plan-only, then supply its timeline with --base timeline.json. The graphics pass replaces card guesses and prioritizes graphics near coincident cues. It rebalances retained assets. Its timeline records effect start times, anchor frames and average ducking. Use the rendered stem to preserve dynamic gain and panning.
+
+The graphics pass looks for bright text bands, changing glyphs alongside a stable suffix, and motion peaks. It estimates counter activity without reading numeric values. Review ticks, reveals and quick camera movement for false positives. A rotating sound pool, directional sweeps and light impact layers follow these candidates. WebRTC VAD lowers effects by up to 5 dB during likely speech. Music may trigger it. FFmpeg targets -14 LUFS and -1.8 dBTP before AAC encoding. Clips shorter than three seconds or without active effects use a limiter alone. Check the encoded file before delivery. Frame timing is approximate for variable frame rate. Processing holds the effects stem in memory.
+
 ## Built-in analysis
 Run `python scripts/auto.py input.mp4 --plan-only` to obtain a local motion/cut timeline. Review and refine it using host vision when available. Optional `--mode vision` uses the explicitly configured external vision endpoint; ask permission before sending frames. For fully local rendering omit `--plan-only`. Do not claim semantic understanding from optical flow alone.
 
@@ -52,4 +65,5 @@ Run `python scripts/auto.py input.mp4 --mode semantic --observations observation
 For external recognition only with permission to share frames, replace `--observations observations.json` with `--send-frames`. Configure SFX_VISION_URL (trusted HTTPS chat completions endpoint), SFX_VISION_API_KEY and SFX_VISION_MODEL (multimodal with JSON output). Up to 120 JPEGs per clip in batches of 12 are sent, at most two frames per second. Short events may be missed. No model weights are bundled.
 
 Actions include card_reveal, water_pour, tap_running, splash, fire_burning, food_frying, food_chop, food_bite, glass_clink, footstep, door_close and none. Review confidence below 0.75 and missing_sound entries. Sound matching requires suitable filenames and manifest metadata. Motion cues remain active. A matched action takes priority within 350 ms. Verify the timing and sound by ear before publishing.
+
 

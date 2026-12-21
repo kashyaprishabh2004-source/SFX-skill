@@ -1,2 +1,4 @@
 opencv-python-headless>=4.10,<5
 numpy>=1.26,<3
+
+webrtcvad-wheels>=2.0.14,<3
