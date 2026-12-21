@@ -1,0 +1,3 @@
+# Code of conduct
+
+Treat contributors respectfully. Harassment, threats, discrimination, disclosure of private information and abusive behavior are unacceptable. Keep discussion focused on constructive technical feedback. Report concerns privately to the maintainer through a private contact channel; if none is available, request one without disclosing sensitive details. Maintainers may remove abusive content or restrict participation.
