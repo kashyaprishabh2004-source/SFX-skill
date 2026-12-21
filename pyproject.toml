@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sfx-skill"
+version = "2.0.0"
+description = "Local-first video sound effect planning and FFmpeg mixing"
+readme = "PACKAGE.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent"]
+
+[project.optional-dependencies]
+vision = ["opencv-python-headless>=4.10,<5", "numpy>=1.26,<3"]
+semantic = ["opencv-python-headless>=4.10,<5", "numpy>=1.26,<3", "onnxruntime>=1.18,<2", "tokenizers>=0.20,<0.22"]
+
+[project.urls]
+Repository = "https://github.com/kashyaprishabh2004-source/SFX-skill"
+
+[project.scripts]
+sfx-skill = "sfx_skill:main"
+
+[tool.setuptools]
+packages = ["sfx_skill"]
+
+[tool.setuptools.package-dir]
+sfx_skill = "scripts"
