@@ -1,0 +1,5 @@
+include LICENSE PACKAGE.md pyproject.toml
+prune assets
+prune tests
+prune examples
+prune .github
