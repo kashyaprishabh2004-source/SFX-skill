@@ -92,3 +92,7 @@ Report includes sampled timestamps, event evidence and limitations. This is heur
 ## Installable Python package
 
 See [package installation and CLI guide](PACKAGE.md). Install from the repository with `python -m pip install .` or `python -m pip install ".[semantic]"`. Use `sfx-skill --help`. Audio is not bundled in the Python distribution; provide `--library` or `SFX_LIBRARY`. PyPI publication is not yet performed.
+
+## Codex and Claude Code
+
+Repository-local agent skills are available. See [agent integration guide](AGENT_INTEGRATION.md) for setup, invocation and limitations.
