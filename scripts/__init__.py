@@ -16,6 +16,19 @@ def main():
     command = parser.parse_args(args[:1]).command
     script = {"edit": "edit.py", "mix": "mix.py", "auto": "auto.py", "setup-model": "local_vision.py"}[command]
     rest = args[1:]
+    if command == "edit":
+        # Keep the CLI and checkpoint owner in the same process.
+        import runpy
+        path = Path(__file__).with_name(script)
+        original = sys.argv
+        sys.argv = [str(path), *rest]
+        sys.path.insert(0, str(path.parent))
+        try:
+            runpy.run_path(str(path),run_name="__main__")
+        finally:
+            sys.path.pop(0)
+            sys.argv = original
+        return 0
     if command == "setup-model":
         rest = rest or ["--setup"]
     elif command != "edit" and not any(x in ("--help", "-h") for x in rest):
