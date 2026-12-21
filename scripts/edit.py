@@ -158,6 +158,7 @@ def speaker_scene(observations):
 
 def finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,motion,
            observations,reference=None):
+    import perception
     use_ocr = features['ocr']
     manifest = root/"manifest.json"
     # A presenter moving against a textured wall can trigger typography guesses.

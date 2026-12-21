@@ -64,3 +64,20 @@ class EditTests(unittest.TestCase):
         self.assertFalse(edit.speaker_scene([]))
         self.assertFalse(edit.speaker_scene([person,dict(person,object='graphics')]))
         self.assertFalse(edit.speaker_scene([dict(person,action='food_bite')]))
+
+    def test_neural_audio_render(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            edit.save(root/'manifest.json',[])
+            with patch('perception.voice',return_value=np.zeros(10)) as voice, \
+                 patch('pro.pcm',return_value=np.zeros(16000)), \
+                 patch('pro.render') as render, patch('studio.check',return_value={}):
+                def create_files(src,stem,output,*args,**kwargs):
+                    stem.touch()
+                    output.touch()
+                render.side_effect = create_files
+                edit.finish(root/'test.mp4',root,root,30,1,dict(ocr=True),True,[],
+                            -24,[],[],[])
+                voice.assert_called_once()
+                self.assertTrue((root/'final.mp4').exists())
