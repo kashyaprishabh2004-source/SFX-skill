@@ -20,6 +20,16 @@ def compare(raw, reference, fps=2):
             "reference_motion":motion.propose(motion.frames(reference,10)),
             "limitations":"Heuristic matches and mixed audio metrics, not an editorial quality score."}
 
+def select_assets(events, library):
+    """Use only explicit allowlisted category filenames in an approved library."""
+    names={"whoosh":"whoosh.wav","impact":"impact.wav","tick":"pop.wav","pop":"pop.wav","riser":"riser.wav"}
+    cues=[]
+    for event in events:
+        name=names.get(event["suggested_sfx"])
+        if name and (library/name).is_file() and (library/name).resolve().is_relative_to(library.resolve()):
+            cues.append({"time":event["time"],"file":name,"gain_db":-24,"reason":event["event"]})
+    return cues
+
 def write(path,data):
     with path.open("x",encoding="utf-8") as f:
         json.dump(data,f,indent=2,allow_nan=False)
@@ -48,7 +58,10 @@ def main():
         output=a.workdir/"trimmed.mp4"
         trim.render(source,output,plan["keep"],d)
         source=output
-    write(a.workdir/"motion.json",motion.propose(motion.frames(source,10)))
+    events=motion.propose(motion.frames(source,10))
+    write(a.workdir/"motion.json",events)
+    if a.library:
+        write(a.workdir/"suggested-cues.json",select_assets(events,a.library))
     if a.reviewed_cues:
         output=a.workdir/"edited.mp4"
         subprocess.run([sys.executable,str(Path(__file__).with_name("mix.py")),str(source),str(a.reviewed_cues),"--library",str(a.library),"--output",str(output),"--stem",str(a.workdir/"effects.wav"),"--duck","--target-lufs","-16"],check=True)
