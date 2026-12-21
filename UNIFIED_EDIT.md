@@ -1,0 +1,32 @@
+# Unified local edit
+
+Use Python 3.10 or newer and FFmpeg with ffprobe on PATH. From a repository checkout, install the edit extra once and run the command on footage before SFX.
+
+```sh
+python -m pip install ".[edit]"
+sfx-skill edit input.mp4 --style auto --quality professional
+```
+
+The equivalent source command is `python scripts/cli.py edit input.mp4`. The container accepts `edit /work/input.mp4 --out /work/sfx-edit` with a writable work mount. The Python wheel omits audio assets. Outside the checkout, set SFX_LIBRARY or pass --library with the folder containing manifest.json. Use a fresh output directory per edit. Keep private recordings, transcripts and reports outside version control.
+
+## What runs
+
+The edit command measures input audio, proposes silence trims, detects motion and graphics, ranks available library sounds, protects dialogue, applies balanced spacing and stereo mixing, and checks the encoded MP4. The selector considers available manifest entries with license metadata, usable file paths, appropriate categories or keywords and technical limits. The additional phase2 index supplies action effects. A license tag is not independent license verification. A quiet shot can receive zero effects. Inspect timeline.json, analysis.json and quality.json. QC warnings are advisory. The WAV contains the effects before final loudness processing.
+
+Installed local CLIP and perception models are detected automatically. Use --vision off to skip CLIP, OCR and neural VAD, or --vision on to require the models. Setup needs internet once. Editing makes no model download requests.
+
+```sh
+python scripts/local_vision.py --setup
+python scripts/perception.py --setup
+sfx-skill edit input.mp4 --model "C:/models/faster-whisper-small" --out sfx-edit-2
+```
+
+Supply a separate local CTranslate2 Whisper model directory with --model or SFX_WHISPER_MODEL. Without one, the command uses VAD and skips transcription and retake proposals. With one, word timestamps with confidence at least 0.55 reinforce ducking around words. Retakes and trim plans remain proposals. Review language, numbers, names and quiet words. Models can miss or invent speech.
+
+## Review and recovery
+
+To apply an inspected trim plan, run a new edit with --reviewed-trim sfx-edit/trim-proposal.json --out sfx-edit-trimmed. Verify the source and keep intervals first. Analysis is run on the resulting video so timestamps stay in sync. For an audio-bearing reference comparison, pass --reference reference.mp4. The optional benchmark uses two samples per second and supports up to 1,800 samples per input.
+
+After an interruption repeat the same command with --resume. Use only a trusted output directory with unchanged input, models and library. The input hash, options, scripts and manifest are checked. Completed JSON stages are reused. A failed render starts again. The final MP4 is published last and an existing final is never replaced. To change settings, choose a fresh --out folder.
+
+The float stereo mix uses temporary disk storage (about 23 MB per minute). Decoded source audio, OCR observations and analysis arrays still use RAM proportional to duration. Use short clips and leave room for the stem and video. Frame timing assumes near-constant frame rate.

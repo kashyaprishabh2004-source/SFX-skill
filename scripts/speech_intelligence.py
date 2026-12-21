@@ -27,8 +27,16 @@ def transcribe(path, model_path, language=None):
     from faster_whisper import WhisperModel
     if not model_path.is_dir():
         raise ValueError("Provide an existing local CTranslate2 Whisper model directory")
-    model=WhisperModel(str(model_path),device="cpu",compute_type="int8",local_files_only=True)
-    segments,info=model.transcribe(str(path),language=language,word_timestamps=True,vad_filter=True,condition_on_previous_text=False)
+    model=WhisperModel(str(model_path),device="cpu",cpu_threads=2,compute_type="int8",local_files_only=True)
+    # Decode with the existing FFmpeg dependency across PyAV API versions.
+    import numpy as np
+    import subprocess
+    raw = subprocess.check_output(["ffmpeg","-v","error","-nostdin","-i",str(path),
+                                   "-map","0:a:0","-ar","16000","-ac","1","-f","f32le","-"])
+    samples = np.frombuffer(raw, dtype="<f4").copy()
+    if not samples.size:
+        raise ValueError("Empty audio stream")
+    segments,info=model.transcribe(samples,language=language,word_timestamps=True,vad_filter=True,condition_on_previous_text=False)
     words,dialogue=normalize(segments)
     return {"language":info.language,"duration":info.duration,"words":words,"dialogue":dialogue,"review_required":True,"limitations":"Approximate ASR timestamps and speech proposals, not speaker identification or guaranteed dialogue protection. Review before trimming."}
 
@@ -47,3 +55,4 @@ def main():
 
 if __name__=="__main__":
     main()
+

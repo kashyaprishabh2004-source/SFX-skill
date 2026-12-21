@@ -209,7 +209,7 @@ def balance(layers, events, fps, envelope, bed):
     return selected,levels,decisions
 
 
-def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False):
+def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False, scratch=None):
     catalog = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
     if (root/'phase2/sounds.json').is_file():
         catalog.extend(json.loads((root/'phase2/sounds.json').read_text(encoding='utf-8')))
@@ -227,7 +227,9 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         layers,levels,decisions = balance(layers,events,fps,envelope,bed)
         if audit is not None:
             audit.extend(decisions)
-    mix = np.zeros((round(length*RATE),2),np.float32)
+    shape = (round(length*RATE),2)
+    mix = (np.memmap(scratch,dtype=np.float32,mode='w+',shape=shape)
+           if scratch is not None else np.zeros(shape,np.float32))
     cues, cache, recent = [], {}, {}
     root = root.resolve()
     previous = {}
@@ -252,6 +254,8 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         recent[name] = frame
         previous[kind] = name.split("/")[0]
         if name not in cache:
+            if len(cache)>=32:
+                cache.pop(next(iter(cache)))
             cache[name] = pcm(root/name,limit=5).astype(np.float32)/32768
         x = cache[name]
         if not x.size or not np.any(x):
@@ -290,14 +294,17 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
                          duck_db=round(float(duck.mean()),2),pan_end=round(float(pan[-1]),3)))
         if studio_mode:
             cues[-1]['beat_shift_ms'] = round((target-frame/fps)*1000,2)
-    mix *= min(1.,.8/max(.001,float(np.max(np.abs(mix)))))
+    peak = max(float(np.max(np.abs(mix[i:i+RATE]))) for i in range(0,len(mix),RATE))
+    if peak>.8:
+        mix *= .8/peak
     return mix,cues
 
 
 def render(video, stem, output, audio, mix):
     with wave.open(str(stem),'wb') as w:
         w.setparams((2,2,RATE,0,'NONE',''))
-        w.writeframes((mix*32767).astype('<i2').tobytes())
+        for i in range(0,len(mix),RATE):
+            w.writeframesraw((mix[i:i+RATE]*32767).astype('<i2').tobytes())
     source = ('[0:a:0]apad[bed];[1:a][bed]amix=inputs=2:duration=first:normalize=0,'
               if audio else '[1:a]')
     mastering = ('loudnorm=I=-14:TP=-1.8:LRA=9' if len(mix)>=3*RATE and np.any(mix)
