@@ -57,3 +57,10 @@ class EditTests(unittest.TestCase):
         v=dict(width=848,height=480,side_data_list=[dict(rotation=-90)])
         self.assertEqual(edit.pro.display_size(v),(480,848))
         self.assertEqual(edit.pro.display_size(dict(width=848,height=480)),(848,480))
+
+    def test_presenter_guard(self):
+        person = dict(object='person',action='none',confidence=.94)
+        self.assertTrue(edit.speaker_scene([person]))
+        self.assertFalse(edit.speaker_scene([]))
+        self.assertFalse(edit.speaker_scene([person,dict(person,object='graphics')]))
+        self.assertFalse(edit.speaker_scene([dict(person,action='food_bite')]))

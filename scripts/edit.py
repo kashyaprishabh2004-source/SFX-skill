@@ -146,6 +146,28 @@ def main():
     events = run.stage('graphics',lambda:graphics(src,fps,*pro.display_size(v),use_ocr))
     motion = run.stage('motion',lambda:motion_graphics.propose(motion_graphics.frames(src,10)))
     observations = run.stage('objects',lambda:local_vision.recognize(src) if use_clip else [])
+    finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,motion,
+           observations,a.reference)
+
+
+def speaker_scene(observations):
+    return bool(observations) and all(
+        row['object']=='person' and row['action']=='none' and row['confidence']>=.75
+        for row in observations)
+
+
+def finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,motion,
+           observations,reference=None):
+    use_ocr = features['ocr']
+    manifest = root/"manifest.json"
+    # A presenter moving against a textured wall can trigger typography guesses.
+    # Keep confirmed counters and camera movement; discard unsupported pop-ups.
+    suppressed = 0
+    if speaker_scene(observations):
+        before = len(events)+len(motion)
+        events = [e for e in events if e['kind']!='reveal']
+        motion = [m for m in motion if not m['event'].endswith('_candidate')]
+        suppressed = before-len(events)-len(motion)
     bed = pro.pcm(src,16000) if has_audio else np.array([],dtype=np.int16)
     env = (perception.voice(bed) if use_ocr else pro.speech(src)) if has_audio else np.zeros(1)
     env = protect(env,words)
@@ -172,7 +194,7 @@ def main():
         mix,cues = pro.build(events,fps,duration,root,env,base,bed=bed,audit=decisions,
                              studio_mode=True,scratch=tmp/'mix.f32',bed_trim_db=trim_db)
         save(out/'timeline.json',cues)
-        save(out/'analysis.json',dict(features=features,bed_trim_db=trim_db,actions=scene.get('observations',[]),
+        save(out/'analysis.json',dict(features=features,unconfirmed_graphics_suppressed=suppressed,bed_trim_db=trim_db,actions=scene.get('observations',[]),
              speech_fraction=float(np.mean(env>.5)),decisions=decisions,duration=duration,
              library_entries=len(json.loads(manifest.read_text(encoding='utf8')))))
         print('Rendering',len(cues),'effects',flush=True)
@@ -182,8 +204,8 @@ def main():
             del mix
         qc = studio.check(tmp/'final.mp4',duration)
         save(out/'quality.json',qc)
-        if a.reference:
-            save(out/'output-benchmark.json',pipeline.compare(tmp/'final.mp4',a.reference))
+        if reference:
+            save(out/'output-benchmark.json',pipeline.compare(tmp/'final.mp4',reference))
         (tmp/'effects.wav').replace(out/'effects.wav')
         (tmp/'final.mp4').replace(out/'final.mp4')
     print(out/'final.mp4',features,qc)
