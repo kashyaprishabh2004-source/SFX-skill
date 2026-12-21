@@ -209,7 +209,7 @@ def balance(layers, events, fps, envelope, bed):
     return selected,levels,decisions
 
 
-def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None):
+def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False):
     catalog = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
     if (root/'phase2/sounds.json').is_file():
         catalog.extend(json.loads((root/'phase2/sounds.json').read_text(encoding='utf-8')))
@@ -230,21 +230,42 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None)
     mix = np.zeros((round(length*RATE),2),np.float32)
     cues, cache, recent = [], {}, {}
     root = root.resolve()
+    previous = {}
+    if studio_mode:
+        import studio
+        pulses = studio.beats(bed if bed is not None else [])
+        candidates = [m for m in catalog if m.get('license') and m.get('file')]
+        changes = {e['frame']:e.get('change',0) for e in events}
     for frame,kind,direction,custom in sorted(layers):
         names = [custom] if custom else ['wyzowl/'+s+'.wav' for s in POOLS[kind]]
         options = [s for s in names if s in allowed and (root/s).resolve().is_relative_to(root)
                    and (root/s).is_file()]
+        if studio_mode and not custom:
+            strength = changes.get(frame-round(.115*fps) if kind=='accent' else frame,0)
+            confidence = float(np.interp(frame/fps/.03,np.arange(len(envelope)),envelope))
+            ranked = studio.rank(kind,candidates,root,previous.get(kind),recent,frame,fps,strength,confidence)
+            if ranked:
+                options = ranked[:1]
         if not options:
             raise ValueError('Missing licensed audio for '+kind)
         name = min(options,key=lambda s:recent.get(s,-1))
         recent[name] = frame
+        previous[kind] = name.split("/")[0]
         if name not in cache:
             cache[name] = pcm(root/name,limit=5).astype(np.float32)/32768
         x = cache[name]
         if not x.size or not np.any(x):
             raise ValueError('Empty or silent effect: '+name)
-        anchor = round(frame*RATE/fps)
+        target = studio.snap(frame/fps,kind,pulses,fps) if studio_mode else frame/fps
+        anchor = round(target*RATE)
         peak = int(np.argmax(np.abs(x))) if not custom else 0
+        if studio_mode and not custom and len(x)>RATE:
+            # Remove the long low-level tails on library sweeps without moving the peak.
+            lo,hi = max(0,peak-int(.36*RATE)),peak+int(.46*RATE)
+            x = x[lo:hi].copy()
+            peak -= lo
+            if lo:
+                x[:480] *= np.linspace(0,1,480)
         start = max(0,anchor-peak)
         if start>=len(mix):
             continue
@@ -267,6 +288,8 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None)
         cues.append(dict(time=round(start/RATE,6),file=name,reason=kind,frame=frame,
                          duration=round(len(a)/RATE,6),gain_db=round(float(gain),2),
                          duck_db=round(float(duck.mean()),2),pan_end=round(float(pan[-1]),3)))
+        if studio_mode:
+            cues[-1]['beat_shift_ms'] = round((target-frame/fps)*1000,2)
     mix *= min(1.,.8/max(.001,float(np.max(np.abs(mix)))))
     return mix,cues
 
@@ -293,7 +316,10 @@ def main():
     p.add_argument('--out',type=Path,default=Path('pro-edit'),help='New output directory')
     p.add_argument('--intelligence',action='store_true',help='Enable local Silero VAD and numeric OCR')
     p.add_argument('--balanced', action='store_true', help='Reduce repetitions and leave quiet passages clear')
+    p.add_argument('--studio',action='store_true',help='Balanced selection, beat matching and encoded audio checks')
     a = p.parse_args()
+    if a.studio:
+        a.balanced = True
     if a.out.exists():
         p.error('Choose a new output directory')
     info = probe(a.video)
@@ -316,7 +342,7 @@ def main():
     base = json.loads(a.base.read_text(encoding='utf-8')) if a.base else []
     decisions = []
     bed = (pcm(a.video,16000) if audio else []) if a.balanced else None
-    mix,cues = build(events,fps,length,a.library,env,base,bed=bed,audit=decisions)
+    mix,cues = build(events,fps,length,a.library,env,base,bed=bed,audit=decisions,studio_mode=a.studio)
     a.out.mkdir(parents=True)
     (a.out/'timeline.json').write_text(json.dumps(cues,indent=2))
     report = dict(intelligence=a.intelligence,fps=fps,duration=length,events=events,speech_fraction=float(np.mean(env>.5)))
@@ -324,6 +350,11 @@ def main():
         report['decisions'] = decisions
     (a.out/'analysis.json').write_text(json.dumps(report,indent=2))
     render(a.video,a.out/'effects.wav',a.out/'final.mp4',audio,mix)
+    if a.studio:
+        import studio
+        qc = studio.check(a.out/'final.mp4',length)
+        (a.out/'quality.json').write_text(json.dumps(qc,indent=2))
+        print(qc)
     print(f'{len(cues)} layers rendered in {a.out}')
 
 
