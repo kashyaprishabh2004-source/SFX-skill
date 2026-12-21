@@ -1,0 +1,3 @@
+# Experimental motion graphics proposals
+
+Run `python scripts/motion_graphics.py edited.mp4 --report motion-events.json`. Requires OpenCV and NumPy. The detector uses frame differences, optical flow, affine motion and edge changes to propose zoom, swipe, cut, typography-like, pop-up-like and brightness-reveal events. These are heuristic candidates, not OCR or semantic recognition. Camera motion and lighting can trigger false positives. A 350 ms cooldown limits event density. Suggested SFX categories are not resolved asset paths; review before creating mixer cues. No video modification, network transfer or automatic mixing. Synthetic tests do not establish real reel accuracy.
