@@ -1,4 +1,12 @@
 # Universal AI SFX Skill — V2.0
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+Local-first sound-effect planning and FFmpeg mixing for video editors and AI agents. The original software and documentation are MIT licensed; imported assets retain their upstream terms. See [third-party licence audit](THIRD_PARTY_LICENSES.md).
+
+**Documentation:** [Installation](INSTALLATION.md) · [Usage](USAGE.md) · [Agent instructions](SKILL.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+The repository contains 1,010 audio paths: 1,000 imported base sounds, six supplemental excerpts and four synthetic demos. Some upstream licence checks remain pending; consult the audit before redistribution.
 Portable agent instructions plus a local FFmpeg mixer. Requires Python 3.10+ and FFmpeg/ffprobe on PATH. No Python packages or paid API needed for mixing.
 
 ## Phase 2 local recognition
@@ -34,7 +42,7 @@ Create a cue list like examples/cues.json, using actual timestamps. From the rep
 python scripts/mix.py input.mp4 examples/cues.json --output output.mp4 --stem sfx.wav
 ```
 
-Use fresh output names. The video stream is copied without re-encoding; its codec must be compatible with the output container. The first original audio stream is mixed with SFX and encoded as AAC. A separate stereo 48 kHz 24-bit WAV stem is exported. Review levels and sync before publishing. No automatic dialogue isolation or ducking. Millisecond cue placement; not guaranteed frame-accurate detection. Example timestamps are illustrative. Semantic video analysis is delegated to the host agent; no built-in AI model, MCP server or realistic sound generation API is included.
+Use fresh output names. The video stream is copied without re-encoding; its codec must be compatible with the output container. The first original audio stream is mixed with SFX and encoded as AAC. A separate stereo 48 kHz 24-bit WAV stem is exported. Review levels and sync before publishing. No automatic dialogue isolation or ducking. Millisecond cue placement; not guaranteed frame-accurate detection. Example timestamps are illustrative. Semantic analysis can use the optional downloaded local model, host observations or an external vision endpoint. No model weights, MCP server or realistic sound generation API are bundled.
 
 ## Docker / GitHub Packages
 Upload the complete project, including `.github/workflows/publish.yml`, to main. The workflow builds, smoke-tests and publishes to GHCR using the built-in GITHUB_TOKEN. Check Actions for results. Set package visibility to Public in package settings if anonymous pulls are desired.
@@ -62,10 +70,10 @@ docker run --rm -v "$(pwd):/work" ghcr.io/kashyaprishabh2004-source/sfx-skill:la
 For optional vision mode pass the three environment variables with Docker `-e` flags. Never commit API keys. Original audio is mixed, not isolated; review dialogue levels. Local detection and mixing are not guaranteed frame-accurate.
 
 ## Library acquisition update
-See LIBRARY_PLAN.md and assets/sfx_library/sources.json. External audio not bundled; V2 engine retained.
+See LIBRARY_PLAN.md and assets/sfx_library/sources.json. Historical acquisition plan; imported audio is now bundled as described below.
 
 ## Integrated CC0 library
-661 unique imported audio files (exact file hash), plus four synthetic demo sounds. See assets/sfx_library/manifest.json and licenses/ for provenance and original publisher metadata. Local mode selects imported whoosh/impact sounds when available; vision mode accepts nested paths. No subjective listening review performed. Target 1000 imported sounds; remaining 339.
+Historical milestone: 661 unique imported audio files (exact file hash), plus four synthetic demo sounds. See assets/sfx_library/manifest.json and licenses/ for provenance and original publisher metadata. Local mode selects imported whoosh/impact sounds when available; vision mode accepts nested paths. No subjective listening review performed. Target 1000 imported sounds; remaining 339.
 
 ## 1,000 imported SFX update
 1,000 SHA-256-distinct imported WAV/OGG files plus four demo sounds. Includes 161 Owlish and 178 selected 800 Game Sound Effects files. Game pack bundled CC0 declaration and source IDs retained; upstream licenses not independently rechecked. Exact file hash deduplication is not acoustic deduplication. Food-specific coverage and listening review remain incomplete. Local mode detects cuts/motion; semantic selection requires configured vision mode.
