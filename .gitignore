@@ -8,3 +8,12 @@ output/
 
 !assets/sfx_library/**/*.wav
 !assets/sfx_library/*.wav
+
+
+# Unified local outputs may contain private speech and client footage
+sfx-edit*/
+**/transcript.json
+**/retakes.json
+**/run.json
+**/source-audio.json
+**/trim-proposal.json

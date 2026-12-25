@@ -21,7 +21,19 @@ def compare(raw, reference, fps=2):
             "limitations":"Heuristic matches and mixed audio metrics, not an editorial quality score."}
 
 def select_assets(events, library):
-    """Use only explicit allowlisted category filenames in an approved library."""
+    """Rank manifest entries or fall back to a legacy four-file library."""
+    if (library/'manifest.json').is_file():
+        import intelligent
+        mapping = {'whoosh':'pan','impact':'hard_cut','tick':'text_pop','pop':'text_pop','riser':'fade'}
+        rows = [dict(time=e['time'],type=mapping[e['suggested_sfx']],
+                     strength=max(.35,min(1,float(e.get('changed_fraction',.5)))))
+                for e in events if e['suggested_sfx'] in mapping]
+        report = dict(events=rows,duration=max((e['time'] for e in rows),default=0)+5)
+        cues = intelligent.select(report,library)
+        reasons = {e['time']:e['event'] for e in events}
+        for cue in cues:
+            cue['reason'] = reasons[cue['time']]
+        return cues
     names={"whoosh":"whoosh.wav","impact":"impact.wav","tick":"pop.wav","pop":"pop.wav","riser":"riser.wav"}
     cues=[]
     for event in events:
@@ -69,3 +81,4 @@ def main():
 
 if __name__=="__main__":
     main()
+

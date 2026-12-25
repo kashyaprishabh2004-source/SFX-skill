@@ -97,6 +97,7 @@ def recognize(net, crops):
 def scan(stream,fps,rows):
     net = session('rapidocr-onnxruntime')
     candidates = []
+    previous = {}
     step = max(1,round(fps/10))
 
     def flush():
@@ -109,10 +110,19 @@ def scan(stream,fps,rows):
 
     for n,gray in enumerate(stream):
         if n%step==0:
+            current = {}
             for x,y,crop in boxes(gray):
+                # Ignore clipped edge fragments and unchanged patches such as wall signs.
+                if x==0 or x+crop.shape[1]>=gray.shape[1]:
+                    continue
+                key = (x,y,crop.shape)
+                current[key] = crop.copy()
+                if key in previous and np.mean((previous[key]>228)!=(crop>228))<.012:
+                    continue
                 candidates.append((n,x,y,crop.copy()))
                 if len(candidates)==12:
                     flush()
+            previous = current
         yield gray
     flush()
 
@@ -187,3 +197,5 @@ if __name__=='__main__':
         model(package,download=True)
         session(package)
         print('Verified',package)
+
+

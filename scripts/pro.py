@@ -19,6 +19,14 @@ def probe(video):
         '-show_format','-of','json',str(video)]))
 
 
+def display_size(video_stream):
+    # FFmpeg autorotates decoded frames before applying scale.
+    rotation = next((r['rotation'] for r in video_stream.get('side_data_list',[])
+                     if 'rotation' in r),video_stream.get('tags',{}).get('rotate',0))
+    w,h = video_stream['width'],video_stream['height']
+    return (h,w) if int(float(rotation))%180==90 else (w,h)
+
+
 def frames(video, w, h):
     cmd = ['ffmpeg','-v','error','-nostdin','-threads','4','-i',str(video),
            '-map','0:v:0','-vf',f'scale={w}:{h}','-fps_mode','passthrough',
@@ -209,7 +217,7 @@ def balance(layers, events, fps, envelope, bed):
     return selected,levels,decisions
 
 
-def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False):
+def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False, scratch=None, bed_trim_db=0.):
     catalog = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
     if (root/'phase2/sounds.json').is_file():
         catalog.extend(json.loads((root/'phase2/sounds.json').read_text(encoding='utf-8')))
@@ -227,7 +235,9 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         layers,levels,decisions = balance(layers,events,fps,envelope,bed)
         if audit is not None:
             audit.extend(decisions)
-    mix = np.zeros((round(length*RATE),2),np.float32)
+    shape = (round(length*RATE),2)
+    mix = (np.memmap(scratch,dtype=np.float32,mode='w+',shape=shape)
+           if scratch is not None else np.zeros(shape,np.float32))
     cues, cache, recent = [], {}, {}
     root = root.resolve()
     previous = {}
@@ -252,6 +262,8 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         recent[name] = frame
         previous[kind] = name.split("/")[0]
         if name not in cache:
+            if len(cache)>=32:
+                cache.pop(next(iter(cache)))
             cache[name] = pcm(root/name,limit=5).astype(np.float32)/32768
         x = cache[name]
         if not x.size or not np.any(x):
@@ -280,7 +292,7 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         active = x[np.abs(x)>.1*np.max(np.abs(x))]
         gain = min(6, TARGET.get(kind,-26)-20*np.log10(np.sqrt(np.mean(active**2))),
                    -11-20*np.log10(np.max(np.abs(x))))
-        gain += levels.get((frame,kind),0)
+        gain += levels.get((frame,kind),0) + bed_trim_db
         a *= 10**((gain-duck)/20)
         pan = np.linspace(-.42*direction,.42*direction,len(a))
         mix[start:start+len(a),0] += a*np.sqrt(1-pan)
@@ -290,17 +302,20 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
                          duck_db=round(float(duck.mean()),2),pan_end=round(float(pan[-1]),3)))
         if studio_mode:
             cues[-1]['beat_shift_ms'] = round((target-frame/fps)*1000,2)
-    mix *= min(1.,.8/max(.001,float(np.max(np.abs(mix)))))
+    peak = max(float(np.max(np.abs(mix[i:i+RATE]))) for i in range(0,len(mix),RATE))
+    if peak>.8:
+        mix *= .8/peak
     return mix,cues
 
 
-def render(video, stem, output, audio, mix):
+def render(video, stem, output, audio, mix, master_source=False):
     with wave.open(str(stem),'wb') as w:
         w.setparams((2,2,RATE,0,'NONE',''))
-        w.writeframes((mix*32767).astype('<i2').tobytes())
+        for i in range(0,len(mix),RATE):
+            w.writeframesraw((mix[i:i+RATE]*32767).astype('<i2').tobytes())
     source = ('[0:a:0]apad[bed];[1:a][bed]amix=inputs=2:duration=first:normalize=0,'
               if audio else '[1:a]')
-    mastering = ('loudnorm=I=-14:TP=-1.8:LRA=9' if len(mix)>=3*RATE and np.any(mix)
+    mastering = ('loudnorm=I=-14:TP=-1.8:LRA=9' if len(mix)>=3*RATE and (np.any(mix) or master_source)
                  else 'alimiter=limit=0.8:level=0:latency=1')
     filters = source+mastering+',aresample=48000[out]'
     subprocess.run(['ffmpeg','-v','error','-n','-nostdin','-i',str(video),'-i',str(stem),
@@ -327,9 +342,10 @@ def main():
     audio = any(x['codec_type']=='audio' for x in info['streams'])
     fps = float(Fraction(v['avg_frame_rate']))
     length = float(v.get('duration') or info['format']['duration'])
-    scale = 640/max(v['width'],v['height'])
+    width,height = display_size(v)
+    scale = 640/max(width,height)
     cv2.setNumThreads(2)
-    stream = frames(a.video,round(v['width']*scale),round(v['height']*scale))
+    stream = frames(a.video,round(width*scale),round(height*scale))
     if a.intelligence:
         import perception
         env = perception.voice(pcm(a.video,16000)) if audio else np.zeros(1)

@@ -81,3 +81,7 @@ Choose a fresh output directory each time. Without --intelligence the standard g
 The optional pass reads bright numeric overlays roughly ten times per second with the PP-OCRv4 recognizer from RapidOCR. It replaces heuristic counter guesses with groups of at least three different ascending or descending readings. Review the frame numbers in analysis.json, especially decimals, obscured text and fast transitions. Each group contributes at most three ticks. OCR timing is approximate. No user media is sent to an endpoint.
 
 Model sources are [Silero VAD](https://pypi.org/project/silero-vad/6.3/) and [RapidOCR ONNX Runtime](https://pypi.org/project/rapidocr-onnxruntime/1.4.4/).
+
+## Unified edit
+
+For a complete edit use `python scripts/cli.py edit input.mp4 --style auto --out sfx-edit`. Read UNIFIED_EDIT.md for optional models, library location, recovery and reference comparison. Use --model with a local CTranslate2 Whisper directory when available. Report skipped features, silence and retake proposals, and any QC warnings. Apply only reviewed trims. Never commit private outputs.

@@ -1,4 +1,6 @@
-# Universal AI SFX Skill — V2.0
+# Universal AI SFX Skill — V3.0
+
+Install with `python -m pip install ".[edit]"` from a checkout. Run `sfx-skill edit input.mp4 --style auto` from the repository root. See [the unified workflow](UNIFIED_EDIT.md) for model setup, review and recovery.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -109,4 +111,5 @@ See [package installation and CLI guide](PACKAGE.md). Install from the repositor
 ## Codex and Claude Code
 
 Repository-local agent skills are available. See [agent integration guide](AGENT_INTEGRATION.md) for setup, invocation and limitations.
+
 
