@@ -39,10 +39,10 @@ See [source audit](assets/sfx_library/source_audit.json) for all 32 Game800 sour
 [OwlishMedia](https://opengameart.org/content/sound-effects-pack) lists CC0 for Owlish Media Sound Effects.zip. Five linked Game800 pages also list CC0, covering 19 manifest mappings.
 
 - [Group 05](https://opengameart.org/content/4-atmospheric-ghostly-loops) (4 entries)
-- [Group 08](https://opengameart.org/content/loopable-dungeon-ambience) (1 entries)
+- [Group 08](https://opengameart.org/content/loopable-dungeon-ambience) (1 entry)
 - [Group 30](https://opengameart.org/content/512-sound-effects-8-bit-style) (10 entries)
 - [Group 51](https://opengameart.org/content/25-cc0-mud-sfx) (3 entries)
-- [Group 71](https://opengameart.org/content/rain-loopable) (1 entries)
+- [Group 71](https://opengameart.org/content/rain-loopable) (1 entry)
 
 The remaining 27 Game800 groups lack confirmation in this pass. No archive-to-file identity comparison was completed for either pack. All 339 entries stay pending.
 

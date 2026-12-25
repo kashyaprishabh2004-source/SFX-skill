@@ -1,3 +1,4 @@
+output-subset/
 __pycache__/
 *.pyc
 .venv/
@@ -17,5 +18,3 @@ sfx-edit*/
 **/run.json
 **/source-audio.json
 **/trim-proposal.json
-
-output-subset/
