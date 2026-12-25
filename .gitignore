@@ -1,3 +1,4 @@
+output-subset/
 __pycache__/
 *.pyc
 .venv/
