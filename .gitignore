@@ -17,3 +17,7 @@ sfx-edit*/
 **/run.json
 **/source-audio.json
 **/trim-proposal.json
+
+build/
+dist/
+*.egg-info/

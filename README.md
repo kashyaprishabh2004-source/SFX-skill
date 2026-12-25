@@ -1,6 +1,6 @@
 # Universal AI SFX Skill — V3.0
 
-Install with `python -m pip install ".[edit]"` from a checkout. Run `sfx-skill edit input.mp4 --style auto` from the repository root. See [the unified workflow](UNIFIED_EDIT.md) for model setup, review and recovery.
+From a checkout with Python and FFmpeg installed, run `python install.py` and [activate .venv](INSTALLATION.md). Run `sfx-skill edit input.mp4 --style auto` from the repository root. See [the unified workflow](UNIFIED_EDIT.md) for model setup, review and recovery.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
