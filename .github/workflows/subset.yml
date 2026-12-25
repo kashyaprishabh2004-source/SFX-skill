@@ -1,0 +1,24 @@
+name: Local audio subset
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  subset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_subset.py
+      - run: python scripts/subset.py output-subset
+      - run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("output-subset")
+          for index, count in [('manifest.json', 661), ('phase2/sounds.json', 6)]:
+              assert len(json.loads((root / index).read_text())) == count
+          assert not (root / 'owlish').exists()
+          assert not (root / 'game800').exists()
+          PY

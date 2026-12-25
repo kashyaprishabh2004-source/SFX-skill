@@ -17,3 +17,5 @@ sfx-edit*/
 **/run.json
 **/source-audio.json
 **/trim-proposal.json
+
+output-subset/
