@@ -1,0 +1,22 @@
+name: Edit installation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_doctor.py
+      - run: python -m pip install ".[edit]"
+      - run: sfx-skill edit --help
+      - run: python -c "import cv2, numpy, webrtcvad, onnxruntime, tokenizers, faster_whisper"
+      - run: python -c "from pathlib import Path; from sfx_skill.doctor import check_library; print(check_library(Path('assets/sfx_library'), True))"
