@@ -30,3 +30,9 @@ To apply an inspected trim plan, run a new edit with --reviewed-trim sfx-edit/tr
 After an interruption repeat the same command with --resume. Use only a trusted output directory with unchanged input, models and library. The input hash, options, scripts and manifest are checked. Completed JSON stages are reused. A failed render starts again. The final MP4 is published last and an existing final is never replaced. To change settings, choose a fresh --out folder.
 
 The float stereo mix uses temporary disk storage (about 23 MB per minute). Decoded source audio, OCR observations and analysis arrays still use RAM proportional to duration. Use short clips and leave room for the stem and video. Frame timing assumes near-constant frame rate.
+
+## Context-aware audio
+
+With local vision enabled, consecutive confident samples with motion can identify glass clinks and glass or wood slides alongside food, fire and water actions. Samples are about half a second apart. Brief contacts can be missed. Review the action evidence in analysis.json and the selected sounds in timeline.json.
+
+Studio uses the observed onset for action cues. Pouring, frying, crackling and sliding stop at the last confirmed sample or the natural clip end, whichever comes first. These short textures do not loop. Gentle motion reduces the level by 3 dB and frying or fire by another 4 dB before speech ducking. Camera sweeps use frame change as a speed proxy when ranking short and long sounds. Movement alone cannot establish which object produced a sound. Use the optional subset for a library excluding pending packs across all modes.
