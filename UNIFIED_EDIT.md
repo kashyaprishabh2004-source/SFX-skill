@@ -65,3 +65,9 @@ Keep MediaPipe in its own environment to avoid competing OpenCV packages. On Win
     sfx-skill edit input.mp4 --hand-tracks hands.json --out sfx-edit-hands
 
 On Linux use .venv-hands/bin/python for the hand commands. Run sfx-skill in your usual edit environment. Availability depends on compatible wheels. Keep the environment and reports private. Use the exact video used for the report, without --reviewed-trim. The report enables V4 and contains single-hand pinch and horizontal swipe candidates. Swipes are for review only. A nearby pinch may refine an existing slide. Gestures alone never create sound.
+
+## Encoded audio verification
+
+For a measurable mix at least three seconds long, the unified editor may retry an export once when only loudness or true peak needs review. It reuses the input and PCM effects stem and applies a bounded level correction after limiting. The second export replaces the first only if its decoded quality checks pass and loudness improves or an excessive peak is fixed. Check mastering_retry in quality.json for the decision. The effects stem stays unchanged.
+
+V4 uses median track size and a local median position to reduce pan and distance jumps from a single unstable contour. These estimates are relative to the image.
