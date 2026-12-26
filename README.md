@@ -6,7 +6,7 @@ Install with `python -m pip install ".[edit]"` from a checkout. Run `sfx-skill e
 
 Local-first sound-effect planning and FFmpeg mixing for video editors and AI agents. The original software and documentation are MIT licensed; imported assets retain their upstream terms. See [third-party licence audit](THIRD_PARTY_LICENSES.md).
 
-**Documentation:** [Installation](INSTALLATION.md) · [Usage](USAGE.md) · [Agent instructions](SKILL.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+**Documentation:** [Agent setup](AGENT_SETUP.md) · [Installation](INSTALLATION.md) · [Usage](USAGE.md) · [Agent instructions](SKILL.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 The repository contains 1,010 audio paths: 1,000 imported base sounds, six supplemental excerpts and four synthetic demos. Some upstream licence checks remain pending; consult the audit before redistribution.
 Portable agent instructions plus a local FFmpeg mixer. Requires Python 3.10+ and FFmpeg/ffprobe on PATH. No Python packages or paid API needed for mixing.

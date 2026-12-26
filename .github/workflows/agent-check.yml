@@ -1,0 +1,22 @@
+name: Agent setup and PyPI visibility
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  adapters:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_install_agents.py
+      - run: python scripts/install_agents.py all
+      - name: Check public listing without publishing
+        run: |
+          code=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' https://pypi.org/pypi/sfx-skill/json) || code=unknown
+          case "$code" in
+            200) echo "Public listing found. Confirm ownership before release." ;;
+            404) echo "No public listing found. Name eligibility remains unverified." ;;
+            *) echo "Listing status unavailable ($code)." ;;
+          esac
