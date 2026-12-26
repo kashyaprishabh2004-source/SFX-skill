@@ -49,6 +49,8 @@ def snap(t,kind,pulses,fps):
 def rank(kind, candidates, library, previous, recent, frame, fps, strength, speech):
     """Require an appropriate filename, duration and local asset before ranking."""
     target = dict(counter=.038,reveal=.075,sweep=.50,accent=.42,cut=.22)[kind]
+    if kind == 'sweep':
+        target = .32 if strength >= 19 else .65 if strength < 12 else .50
     rules = {
         'counter': r'^(click[0-9]+|click-(button|tap|clip)-(soft|medium))$',
         'reveal': r'^pop-(small|medium|large)-in$',

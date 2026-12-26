@@ -236,12 +236,15 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         catalog.extend(json.loads((root/'phase2/sounds.json').read_text(encoding='utf-8')))
     allowed = {x['file'] for x in catalog if x.get('license')}
     layers = [(frame,kind,pan,None) for frame,kind,pan in sequence(events,fps)]
+    context = {}
     for c in base:
         n = round(c['time']*fps)
         if c.get('reason') in ('card_reveal','cut','reveal','counter','sweep','accent'):
             continue
         if any(abs(n-f)<.35*fps for f,*_ in layers):
             continue
+        if 'context_trim_db' in c:
+            context[n,c['file']] = c
         layers.append((n,'original',0,c['file']))
     levels = {}
     if bed is not None:
@@ -289,6 +292,10 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
             target += studio.snap(parent/fps,source_kind,pulses,fps)-parent/fps
             if target>=length:
                 target = frame/fps
+        detail = context.get((frame, custom))
+        if detail:
+            target = float(detail['time'])
+            x = x[:max(1,round(detail['duration']*RATE))]
         anchor = round(target*RATE)
         peak = int(np.argmax(np.abs(x))) if not custom else 0
         if studio_mode and not custom and len(x)>RATE:
@@ -316,6 +323,8 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         gain = min(6, TARGET.get(kind,-26)-20*np.log10(np.sqrt(np.mean(active**2))),
                    -11-20*np.log10(np.max(np.abs(x))))
         gain += levels.get((frame,kind),0) + bed_trim_db
+        if detail:
+            gain = min(gain + detail['context_trim_db'], detail['gain_db'])
         a *= 10**((gain-duck)/20)
         pan = np.linspace(-.42*direction,.42*direction,len(a))
         mix[start:start+len(a),0] += a*np.sqrt(1-pan)
@@ -324,8 +333,11 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
                          duration=round(len(a)/RATE,6),gain_db=round(float(gain),2),
                          duck_db=round(float(duck.mean()),2),pan_end=round(float(pan[-1]),3)))
         if studio_mode:
+            if detail:
+                cues[-1]['action'] = detail['reason']
+                cues[-1]['context_trim_db'] = detail['context_trim_db']
             cues[-1]['anchor_time'] = round(target,6)
-            cues[-1]['beat_shift_ms'] = round((target-frame/fps)*1000,2)
+            cues[-1]['beat_shift_ms'] = 0 if detail else round((target-frame/fps)*1000,2)
     peak = max(float(np.max(np.abs(mix[i:i+RATE]))) for i in range(0,len(mix),RATE))
     if peak>.8:
         mix *= .8/peak

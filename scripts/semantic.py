@@ -21,6 +21,8 @@ RULES = {
     'food_chop': ['chopping', 'knife chop'],
     'food_bite': ['bite', 'food crunch', 'chewing'],
     'glass_clink': ['glass clink', 'glass touch'],
+    'glass_slide': ['glass slide'],
+    'wood_slide': ['wood slide'],
     'footstep': ['footstep', 'footsteps'],
     'door_close': ['door close', 'door slam'],
 }
@@ -79,6 +81,10 @@ def recognize(video, duration, predict=infer):
         cap.release()
 
 
+CONTINUOUS = {'food_frying', 'fire_burning', 'water_pour', 'tap_running',
+              'glass_slide', 'wood_slide'}
+
+
 def plan(report, library, observations):
     if not isinstance(observations, list):
         raise ValueError('Expected observations array')
@@ -98,6 +104,10 @@ def plan(report, library, observations):
         evidence = str(row.get('evidence') or '').strip()[:240]
         audit.append(dict(time=t, confidence=confidence, object=obj, action=action,
                           evidence=evidence, status='review'))
+        for key, low, high in [('end', t, report['duration']), ('motion', 0, 1)]:
+            value = row.get(key)
+            if type(value) in (int, float) and low < value <= high:
+                audit[-1][key] = value
     manifest = json.loads((library/'manifest.json').read_text(encoding='utf-8'))
     extra = library/'phase2'/'sounds.json'
     if extra.is_file():
@@ -114,6 +124,8 @@ def plan(report, library, observations):
         matches = []
         for m in manifest:
             try:
+                if Path(m['file']).parts[:1] in [('owlish',), ('game800',)]:
+                    continue
                 f = (root/m['file']).resolve()
                 d, peak = float(m['duration']), float(m['peak'])
                 words = set(re.findall('[a-z]+', f.stem.lower()))
@@ -129,8 +141,15 @@ def plan(report, library, observations):
             continue
         _, name, d, peak = min(matches)
         gain = round(max(-36, min(-12, -24-20*math.log10(peak))), 1)
-        chosen.append(dict(time=t, file=name, duration=min(d, report['duration']-t),
-                           gain_db=gain, reason=action))
+        limit = report['duration']
+        if action in CONTINUOUS:
+            limit = row.get('end', limit)
+        # Use a lower ceiling for background textures and gentle actions.
+        trim = -4 if action in {'food_frying', 'fire_burning'} else 0
+        if row.get('motion', 1) < .035:
+            trim -= 3
+        chosen.append(dict(time=t, file=name, duration=min(d, limit-t),
+                           gain_db=max(-36, gain+trim), reason=action, context_trim_db=trim))
         row.update(status='matched', file=name)
         if len(chosen) == 100:
             break

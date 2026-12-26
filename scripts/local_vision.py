@@ -32,6 +32,10 @@ CLASSES = [
     ('food','food_frying','food sizzling in bubbling oil in a frying pan'),
     ('food','food_chop','hands chopping vegetables with a knife on a cutting board'),
     ('food','food_bite','a person biting into crunchy food with their teeth'),
+    ('glass','glass_clink','two drinking glasses touching during a toast'),
+    ('glass','glass_slide','a hand sliding a glass across a tabletop'),
+    ('wood','wood_slide','hands pushing a wooden block across a surface'),
+    ('water','none','a sink with a closed faucet and no flowing water'),
 ]
 
 
@@ -115,6 +119,10 @@ def observations(samples):
         if previous and previous[1] == idx:
             start, _, first, _ = previous
             if emitted:
+                if score >= .75 and .008 <= movement < .32:
+                    rows[-1]['end'] = t
+                else:
+                    emitted = False
                 previous = (t,idx,score,movement)
                 continue
             if obj == 'graphics' and start > 0 and previous[3] >= .04 and min(score, first) >= .80:
@@ -122,7 +130,7 @@ def observations(samples):
             if action != 'none' and min(score, first) >= .75 and .008 <= movement < .32:
                 emitted = True
                 rows.append(dict(time=start, object=obj, action=action,
-                                 confidence=round(min(score,first),5),
+                                 confidence=round(min(score,first),5), end=t, motion=round(movement,5),
                                  evidence=f'CLIP consecutive frames: {prompt}, change {movement:.3f}'))
             elif action != 'none':
                 rows.append(dict(time=t, object=obj, action='none', confidence=score,
