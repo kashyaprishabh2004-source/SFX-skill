@@ -19,6 +19,7 @@ import retake_detection
 import semantic
 import speech_intelligence
 import studio
+import edit_style
 
 
 def digest(path):
@@ -83,7 +84,8 @@ def graphics(source, fps, width, height, ocr):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('video',type=Path)
-    p.add_argument('--style',choices=['auto'],default='auto')
+    p.add_argument('--style',choices=['auto',*edit_style.PRESETS],default='auto')
+    p.add_argument('--mood',choices=edit_style.MOODS,default='auto')
     p.add_argument('--quality',choices=['professional'],default='professional')
     p.add_argument('--library',type=Path,default=os.getenv('SFX_LIBRARY','assets/sfx_library'))
     p.add_argument('--out',type=Path,default=Path('sfx-edit'))
@@ -116,7 +118,7 @@ def main():
         p.error('--distance-m must be between 0.1 and 1000')
     if a.hand_tracks and (a.reviewed_trim or not a.hand_tracks.is_file()):
         p.error('Use an existing hand report on the same untrimmed video')
-    features = dict(visual_v4=bool(a.visual_v4 or a.hand_tracks),space=a.space,distance_m=a.distance_m,clip=use_clip,ocr=use_ocr,whisper=bool(a.model))
+    features = dict(style=a.style,mood=a.mood,visual_v4=bool(a.visual_v4 or a.hand_tracks),space=a.space,distance_m=a.distance_m,clip=use_clip,ocr=use_ocr,whisper=bool(a.model))
     signature = dict(options={k:str(v) for k,v in vars(a).items() if k not in ('out','resume')},
                      features=features,source=str(src),library=str(root),
                      code={f.name:digest(f) for f in Path(__file__).parent.glob('*.py')},
@@ -153,7 +155,14 @@ def main():
     if a.reference:
         run.stage('benchmark',lambda:pipeline.compare(src,a.reference))
     events = run.stage('graphics',lambda:graphics(src,fps,*pro.display_size(v),use_ocr))
-    motion = run.stage('motion',lambda:motion_graphics.propose(motion_graphics.frames(src,10)))
+    def propose():
+        levels = []
+        motion = motion_graphics.propose(edit_style.samples(motion_graphics.frames(src,10),levels))
+        return dict(motion=motion,transitions=edit_style.transitions(levels))
+    proposals = run.stage('motion-analysis',propose)
+    motion = proposals['motion']
+    save(out/'motion.json',motion)
+    features = dict(features,transitions=proposals['transitions'])
     observations = run.stage('objects',lambda:local_vision.recognize(src) if use_clip else [])
     if features['visual_v4']:
         import visual_v4
@@ -230,6 +239,15 @@ def finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,mo
     bed = pro.pcm(src,16000) if has_audio else np.array([],dtype=np.int16)
     env = (perception.voice(bed) if use_ocr else pro.speech(src)) if has_audio else np.zeros(1)
     env = protect(env,words)
+    def transition(t):
+        return any(x['start']<=t<=x['end'] for x in features.get('transitions',[]))
+    events = [e for e in events if e.get('visual_lock') or not transition(e['frame']/fps)]
+    motion = [m for m in motion if not transition(m['time'])]
+    profile = edit_style.profile(observations,events,duration,float(np.mean(env>.5)),
+                                 features.get('style','auto'),features.get('mood','auto'))
+    if profile['style']=='dialogue':
+        motion = [m for m in motion if not m['event'].endswith('_candidate')]
+        events = [e for e in events if e['kind']!='reveal']
     scene = dict(events=[],duration=duration)
     base = semantic.plan(scene,root,observations)
     for cue in base:
@@ -251,11 +269,11 @@ def finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,mo
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         tmp = Path(tmp)
         mix,cues = pro.build(events,fps,duration,root,env,base,bed=bed,audit=decisions,
-                             studio_mode=True,space=features.get('space','auto'),
+                             studio_mode=True,profile=profile,space=features.get('space','auto'),
                              distance_m=features.get('distance_m',1.), scenes=observations,
                              scratch=tmp/'mix.f32',bed_trim_db=trim_db)
         save(out/'timeline.json',cues)
-        save(out/'analysis.json',dict(features=features,unconfirmed_graphics_suppressed=suppressed,bed_trim_db=trim_db,actions=scene.get('observations',[]),
+        save(out/'analysis.json',dict(features=features,profile=profile,unconfirmed_graphics_suppressed=suppressed,bed_trim_db=trim_db,actions=scene.get('observations',[]),
              speech_fraction=float(np.mean(env>.5)),decisions=decisions,duration=duration,
              library_entries=len(json.loads(manifest.read_text(encoding='utf8')))))
         print('Rendering',len(cues),'effects',flush=True)
@@ -264,6 +282,7 @@ def finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,mo
         finally:
             del mix
         qc = verify_mix(src,tmp,has_audio,duration)
+        qc['review'] = edit_style.review(qc,cues,profile)
         save(out/'quality.json',qc)
         if reference:
             save(out/'output-benchmark.json',pipeline.compare(tmp/'final.mp4',reference))

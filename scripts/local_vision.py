@@ -35,6 +35,8 @@ CLASSES = [
     ('glass','glass_clink','two drinking glasses touching during a toast'),
     ('glass','glass_slide','a hand sliding a glass across a tabletop'),
     ('wood','wood_slide','hands pushing a wooden block across a surface'),
+    ('property','none','a real estate listing photo of a staged home interior for sale'),
+    ('property','none','a full exterior view of a residential house in a property tour'),
     ('water','none','a sink with a closed faucet and no flowing water'),
 ]
 
