@@ -66,8 +66,19 @@ def line_mask(gray):
 def inspect(stream, fps):
     prev = None
     history, motion, changes, reveals, pans = [], [], [], [], []
+    pending = []
+    hold = max(2, round(.20*fps))
     for n, gray in enumerate(stream):
         rows = line_mask(gray)
+        # Confirm stable geometry, but anchor sound to the first visible frame.
+        keep = []
+        for start, ry, rx, rw in pending:
+            if any(abs(y-ry)<4 and abs(x-rx)<6 and abs(w-rw)<7 for y,x,w,_ in rows):
+                if n-start>=hold:
+                    reveals.append((start,ry))
+                else:
+                    keep.append((start,ry,rx,rw))
+        pending = keep
         diff = cv2.absdiff(gray,prev).mean() if prev is not None else 0
         motion.append(diff)
         pan = 0.
@@ -85,7 +96,7 @@ def inspect(stream, fps):
                     if delta[:,:31].mean()>.050 and delta[:,35:].mean()<.035 and width>=55:
                         changes.append((n,y))
                 elif width>44 and not any(abs(r[0]-y)<10 for old in history for r in old):
-                    reveals.append((n,y))
+                    pending.append((n,y,x,width))
         history.append(rows)
         history = history[-max(2,round(.25*fps)):]
         prev = gray
@@ -166,7 +177,7 @@ def sequence(events, fps):
     return sorted(layers)
 
 
-def balance(layers, events, fps, envelope, bed):
+def balance(layers, events, fps, envelope, bed, *, studio_mode=False):
     """Choose sparse anchors first, then admit supporting accents."""
     strength = {e['frame']:e.get('change',0) for e in events if e['kind']=='sweep'}
     first = {tick:e['frame'] for e in events if e['kind']=='counter' for tick in e['ticks']}
@@ -195,7 +206,9 @@ def balance(layers, events, fps, envelope, bed):
             trim += max(-6,min(0,20*math.log10(max(.001,ratio))))
         if kind=='accent':
             parent = n-round(.115*fps)
-            if strength.get(parent,0)<(17 if voice>.5 else 14) or not any(
+            if studio_mode and voice>.5:
+                reason = 'protect dialogue'
+            elif strength.get(parent,0)<(17 if voice>.5 else 14) or not any(
                     x[0]==parent and x[1]=='sweep' for x in selected):
                 reason = 'no strong parent sweep'
         elif kind=='sweep' and strength.get(n,0)<(9 if voice>.5 else 7):
@@ -232,7 +245,7 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         layers.append((n,'original',0,c['file']))
     levels = {}
     if bed is not None:
-        layers,levels,decisions = balance(layers,events,fps,envelope,bed)
+        layers,levels,decisions = balance(layers,events,fps,envelope,bed,studio_mode=studio_mode)
         if audit is not None:
             audit.extend(decisions)
     shape = (round(length*RATE),2)
@@ -268,7 +281,14 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         x = cache[name]
         if not x.size or not np.any(x):
             raise ValueError('Empty or silent effect: '+name)
-        target = studio.snap(frame/fps,kind,pulses,fps) if studio_mode else frame/fps
+        target = frame/fps
+        if studio_mode:
+            # Move both layers by the same amount to preserve their visual spacing.
+            parent = frame-round(.115*fps) if kind=='accent' else frame
+            source_kind = 'sweep' if kind=='accent' else kind
+            target += studio.snap(parent/fps,source_kind,pulses,fps)-parent/fps
+            if target>=length:
+                target = frame/fps
         anchor = round(target*RATE)
         peak = int(np.argmax(np.abs(x))) if not custom else 0
         if studio_mode and not custom and len(x)>RATE:
@@ -288,7 +308,10 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         if fade:
             a[-fade:] *= np.linspace(1,0,fade)
         t = (start+np.arange(len(a)))/RATE
-        duck = 5*np.interp(t/.03,np.arange(len(envelope)),envelope)
+        depth = 5
+        if studio_mode:
+            depth = {'original':6, 'sweep':8, 'accent':9, 'cut':8}.get(kind,7)
+        duck = depth*np.interp(t/.03,np.arange(len(envelope)),envelope)
         active = x[np.abs(x)>.1*np.max(np.abs(x))]
         gain = min(6, TARGET.get(kind,-26)-20*np.log10(np.sqrt(np.mean(active**2))),
                    -11-20*np.log10(np.max(np.abs(x))))
@@ -301,6 +324,7 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
                          duration=round(len(a)/RATE,6),gain_db=round(float(gain),2),
                          duck_db=round(float(duck.mean()),2),pan_end=round(float(pan[-1]),3)))
         if studio_mode:
+            cues[-1]['anchor_time'] = round(target,6)
             cues[-1]['beat_shift_ms'] = round((target-frame/fps)*1000,2)
     peak = max(float(np.max(np.abs(mix[i:i+RATE]))) for i in range(0,len(mix),RATE))
     if peak>.8:

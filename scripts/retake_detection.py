@@ -10,11 +10,19 @@ def tokens(text):
     text=unicodedata.normalize("NFKC",text).casefold()
     return "".join(c if unicodedata.category(c)[0] in "LNM" else " " for c in text).split()
 
+def spoken(text):
+    words = tokens(text)
+    # Only skip hesitation sounds before the start of a take.
+    while words and words[0] in {"um", "umm", "uh", "uhh", "erm", "ummm"}:
+        words.pop(0)
+    return words
+
+
 def detect(dialogue, threshold=.85, window=45):
     rows=sorted(dialogue,key=lambda x:x["start"])
     out=[]
     for i,a in enumerate(rows):
-        x=tokens(a["text"])
+        x=spoken(a["text"])
         if len(x)<4 or not 0<=a["start"]<a["end"] or not math.isfinite(a["end"]):
             continue
         for j in range(i+1,len(rows)):
@@ -23,11 +31,15 @@ def detect(dialogue, threshold=.85, window=45):
                 break
             if not a["end"]<=b["start"]<b["end"] or not math.isfinite(b["end"]):
                 continue
-            y=tokens(b["text"])
+            y=spoken(b["text"])
             if len(y)<4:
                 continue
             score=SequenceMatcher(None,x,y,autojunk=False).ratio()
             prefix=len(y)>len(x) and x==y[:len(x)]
+            # Changed figures can be intentional (prices, dates or counts).
+            figures = lambda words: [w for w in words if any(c.isdigit() for c in w)]
+            if not prefix and figures(x)!=figures(y):
+                continue
             if score>=threshold or prefix:
                 out.append({"earlier":a,"later":b,"type":"possible_restart" if prefix else "possible_repeat","similarity":round(score,3),"review_required":True})
     return out
