@@ -45,10 +45,10 @@ class DialogueTests(unittest.TestCase):
 
     def test_reveal_requires_stability_and_preserves_onset(self):
         row = (20, 30, 60, np.zeros((8, 65)))
-        frames = [np.zeros((80, 120), np.uint8)] * 8
-        for duration in (1, 6):
-            masks = [[]] * 2 + [[row]] * duration + [[]] * (6-duration)
+        frames = [np.zeros((80, 120), np.uint8)] * 10
+        for duration in (1, 6, 8):
+            masks = [[]] * 2 + [[row]] * duration + [[]] * (8-duration)
             with patch.object(pro, "line_mask", side_effect=masks):
                 result = pro.inspect(iter(frames), 30)
-            expected = [] if duration == 1 else [dict(frame=2, kind="reveal")]
+            expected = [] if duration < 7 else [dict(frame=2, kind="reveal")]
             self.assertEqual(result, expected)

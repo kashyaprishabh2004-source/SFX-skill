@@ -67,7 +67,7 @@ def inspect(stream, fps):
     prev = None
     history, motion, changes, reveals, pans = [], [], [], [], []
     pending = []
-    hold = max(2, round(.12*fps))
+    hold = max(2, round(.20*fps))
     for n, gray in enumerate(stream):
         rows = line_mask(gray)
         # Confirm stable geometry, but anchor sound to the first visible frame.
