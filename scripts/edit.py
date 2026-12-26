@@ -91,6 +91,8 @@ def main():
     p.add_argument('--reference',type=Path)
     p.add_argument('--reviewed-trim',type=Path)
     p.add_argument('--vision',choices=['auto','on','off'],default='auto')
+    p.add_argument('--space',choices=['auto','dry','room'],default='auto')
+    p.add_argument('--distance-m',type=float,default=1.)
     p.add_argument('--resume',action='store_true')
     a = p.parse_args()
     cv2.setNumThreads(2)
@@ -107,7 +109,9 @@ def main():
         (local_vision.ROOT/Path(k).name).exists() for k in local_vision.FILES))
     use_ocr = a.vision=='on' or (a.vision=='auto' and all(
         (perception.CACHE/Path(x[1]).name).exists() for x in perception.MODELS.values()))
-    features = dict(clip=use_clip,ocr=use_ocr,whisper=bool(a.model))
+    if not .1 <= a.distance_m <= 1000:
+        p.error('--distance-m must be between 0.1 and 1000')
+    features = dict(space=a.space,distance_m=a.distance_m,clip=use_clip,ocr=use_ocr,whisper=bool(a.model))
     signature = dict(options={k:str(v) for k,v in vars(a).items() if k not in ('out','resume')},
                      features=features,source=str(src),library=str(root),
                      code={f.name:digest(f) for f in Path(__file__).parent.glob('*.py')},
@@ -193,7 +197,9 @@ def finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,mo
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         tmp = Path(tmp)
         mix,cues = pro.build(events,fps,duration,root,env,base,bed=bed,audit=decisions,
-                             studio_mode=True,scratch=tmp/'mix.f32',bed_trim_db=trim_db)
+                             studio_mode=True,space=features.get('space','auto'),
+                             distance_m=features.get('distance_m',1.), scenes=observations,
+                             scratch=tmp/'mix.f32',bed_trim_db=trim_db)
         save(out/'timeline.json',cues)
         save(out/'analysis.json',dict(features=features,unconfirmed_graphics_suppressed=suppressed,bed_trim_db=trim_db,actions=scene.get('observations',[]),
              speech_fraction=float(np.mean(env>.5)),decisions=decisions,duration=duration,

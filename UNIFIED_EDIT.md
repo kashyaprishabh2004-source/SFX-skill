@@ -35,4 +35,14 @@ The float stereo mix uses temporary disk storage (about 23 MB per minute). Decod
 
 With local vision enabled, consecutive confident samples with motion can identify glass clinks and glass or wood slides alongside food, fire and water actions. Samples are about half a second apart. Brief contacts can be missed. Review the action evidence in analysis.json and the selected sounds in timeline.json.
 
-Studio uses the observed onset for action cues. Pouring, frying, crackling and sliding stop at the last confirmed sample or the natural clip end, whichever comes first. These short textures do not loop. Gentle motion reduces the level by 3 dB and frying or fire by another 4 dB before speech ducking. Camera sweeps use frame change as a speed proxy when ranking short and long sounds. Movement alone cannot establish which object produced a sound. Use the optional subset for a library excluding pending packs across all modes.
+Studio uses the observed onset for action cues. Pouring and sliding stop at the last confirmed sample or clip end. Confirmed fire and frying can sustain through the observed interval with 120 ms crossfades. Without an end time the sound plays once. Gentle motion reduces the level by 3 dB and frying or fire by another 4 dB before speech ducking. Camera sweeps use frame change as a speed proxy when ranking short and long sounds. Movement alone cannot establish which object produced a sound. Use the optional subset for a library excluding pending packs across all modes.
+
+## Studio sound design
+
+    sfx-skill edit input.mp4 --space auto --distance-m 2 --out sfx-edit-room
+
+Auto adds short stereo reflections to effects when the last room or outdoor observation within three seconds indicates a room with at least 80% confidence. Use dry or room to override. Reflections stay within each cue. Source audio stays on its original track during effects processing.
+
+Distance defaults to one metre. Doubling it reduces effects by about 6 dB, capped at 24 dB attenuation. This is a manual mix setting. Semantic observations supplied to the planner can override distance_m and specify screen_x from 0 (left) to 1 (right). Sweeps move across the stereo field and their accents land on the destination side. Strong accents can receive a low-frequency layer from the same sound when dialogue is absent. The timeline records placement, reflection mode, distance trim, layering and looping.
+
+Where alternatives match, Studio prefers different files within four seconds and the semantic planner prefers alternatives within eight. A unique match may repeat.
