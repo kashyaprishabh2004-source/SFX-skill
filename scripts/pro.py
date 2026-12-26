@@ -291,7 +291,8 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
             # Move both layers by the same amount to preserve their visual spacing.
             parent = frame-round(.115*fps) if kind=='accent' else frame
             source_kind = 'sweep' if kind=='accent' else kind
-            target += studio.snap(parent/fps,source_kind,pulses,fps)-parent/fps
+            if not any(e.get('visual_lock') and e['frame']==parent for e in events):
+                target += studio.snap(parent/fps,source_kind,pulses,fps)-parent/fps
             if target>=length:
                 target = frame/fps
         detail = context.get((frame, custom))

@@ -46,3 +46,22 @@ Auto adds short stereo reflections to effects when the last room or outdoor obse
 Distance defaults to one metre. Doubling it reduces effects by about 6 dB, capped at 24 dB attenuation. This is a manual mix setting. Semantic observations supplied to the planner can override distance_m and specify screen_x from 0 (left) to 1 (right). Sweeps move across the stereo field and their accents land on the destination side. Strong accents can receive a low-frequency layer from the same sound when dialogue is absent. The timeline records placement, reflection mode, distance trim, layering and looping.
 
 Where alternatives match, Studio prefers different files within four seconds and the semantic planner prefers alternatives within eight. A unique match may repeat.
+
+## Visual Intelligence V4 (experimental, opt-in)
+
+    sfx-skill edit input.mp4 --visual-v4 --out sfx-edit-v4
+
+Adds a local OpenCV pass even with --vision off. Use near-constant frame rate footage. visual-v4.json contains zero-based camera intervals and motion tracks. Each point is [frame, normalized x, normalized y, relative size, residual pixels per frame]. visual-sync.json shows the refined events and actions before final selection. Timeline and QC remain the final outputs.
+
+The tracker groups moving features after estimating global zoom and rotation. It can confuse foreground motion with camera motion and loses tracks across occlusion. Camera peaks keep their frame timing instead of shifting to a beat. Only a single nearby moving cluster can refine an existing bite, chop, clink or slide. Cluster position controls pan. Smaller clusters apply up to 2x the configured distance as a relative mix estimate. This does not measure physical depth or identify object classes. Action matching needs local vision models. Inspect results before delivery.
+
+### Optional hand pass (Python 3.12)
+
+Keep MediaPipe in its own environment to avoid competing OpenCV packages. On Windows CMD from the checkout:
+
+    python -m venv .venv-hands
+    .venv-hands\\Scripts\\python.exe -m pip install mediapipe==0.10.21 "opencv-contrib-python<4.12"
+    .venv-hands\\Scripts\\python.exe scripts/hand_tracks.py input.mp4 hands.json
+    sfx-skill edit input.mp4 --hand-tracks hands.json --out sfx-edit-hands
+
+On Linux use .venv-hands/bin/python for the hand commands. Run sfx-skill in your usual edit environment. Availability depends on compatible wheels. Keep the environment and reports private. Use the exact video used for the report, without --reviewed-trim. The report enables V4 and contains single-hand pinch and horizontal swipe candidates. Swipes are for review only. A nearby pinch may refine an existing slide. Gestures alone never create sound.

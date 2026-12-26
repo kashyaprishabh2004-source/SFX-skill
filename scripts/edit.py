@@ -93,6 +93,8 @@ def main():
     p.add_argument('--vision',choices=['auto','on','off'],default='auto')
     p.add_argument('--space',choices=['auto','dry','room'],default='auto')
     p.add_argument('--distance-m',type=float,default=1.)
+    p.add_argument('--visual-v4',action='store_true')
+    p.add_argument('--hand-tracks',type=Path)
     p.add_argument('--resume',action='store_true')
     a = p.parse_args()
     cv2.setNumThreads(2)
@@ -111,11 +113,13 @@ def main():
         (perception.CACHE/Path(x[1]).name).exists() for x in perception.MODELS.values()))
     if not .1 <= a.distance_m <= 1000:
         p.error('--distance-m must be between 0.1 and 1000')
-    features = dict(space=a.space,distance_m=a.distance_m,clip=use_clip,ocr=use_ocr,whisper=bool(a.model))
+    if a.hand_tracks and (a.reviewed_trim or not a.hand_tracks.is_file()):
+        p.error('Use an existing hand report on the same untrimmed video')
+    features = dict(visual_v4=bool(a.visual_v4 or a.hand_tracks),space=a.space,distance_m=a.distance_m,clip=use_clip,ocr=use_ocr,whisper=bool(a.model))
     signature = dict(options={k:str(v) for k,v in vars(a).items() if k not in ('out','resume')},
                      features=features,source=str(src),library=str(root),
                      code={f.name:digest(f) for f in Path(__file__).parent.glob('*.py')},
-                     inputs={str(f):digest(f) for f in (src,manifest,a.reviewed_trim,a.reference,
+                     inputs={str(f):digest(f) for f in (src,manifest,a.hand_tracks,a.reviewed_trim,a.reference,
                          root/'phase2/sounds.json') if f and f.is_file()})
     run = Run(out,signature,a.resume)
     if a.reviewed_trim:
@@ -150,6 +154,25 @@ def main():
     events = run.stage('graphics',lambda:graphics(src,fps,*pro.display_size(v),use_ocr))
     motion = run.stage('motion',lambda:motion_graphics.propose(motion_graphics.frames(src,10)))
     observations = run.stage('objects',lambda:local_vision.recognize(src) if use_clip else [])
+    if features['visual_v4']:
+        import visual_v4
+        width,height = pro.display_size(v)
+        scale = 640/max(width,height)
+        hands = []
+        if a.hand_tracks:
+            hand_report = json.loads(a.hand_tracks.read_text(encoding='utf8'))
+            if hand_report.get('source_sha256') != signature['inputs'][str(src)]:
+                p.error("Generate the hand report for this exact input file")
+            if abs(hand_report['fps']-fps)>.05 or abs(hand_report['frames']-duration*fps)>2:
+                p.error("Hand report video timing mismatch")
+            hands = hand_report['gestures']
+        data = run.stage('visual-v4',lambda:visual_v4.scan(
+            pro.frames(src,round(width*scale),round(height*scale)),fps))
+        events,observations = visual_v4.align(data,events,observations,fps,hands)
+        for row in observations:
+            if 'relative_distance' in row:
+                row['distance_m'] = min(1000,a.distance_m*row['relative_distance'])
+        save(out/'visual-sync.json',dict(events=events,actions=observations,gestures=hands))
     finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,motion,
            observations,a.reference)
 
