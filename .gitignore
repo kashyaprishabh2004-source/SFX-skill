@@ -18,3 +18,8 @@ sfx-edit*/
 **/run.json
 **/source-audio.json
 **/trim-proposal.json
+
+.venv-hands/
+hands.json
+**/visual-v4.json
+**/visual-sync.json
