@@ -71,3 +71,25 @@ On Linux use .venv-hands/bin/python for the hand commands. Run sfx-skill in your
 For a measurable mix at least three seconds long, the unified editor may retry an export once when only loudness or true peak needs review. It reuses the input and PCM effects stem and applies a bounded level correction after limiting. The second export replaces the first only if its decoded quality checks pass and loudness improves or an excessive peak is fixed. Check mastering_retry in quality.json for the decision. The effects stem stays unchanged.
 
 V4 uses median track size and a local median position to reduce pan and distance jumps from a single unstable contour. These estimates are relative to the image.
+
+## Editing style and technical review
+
+    sfx-skill edit input.mp4 --style auto --mood auto
+    sfx-skill edit cooking.mp4 --style food --mood warm --out sfx-edit-food
+    sfx-skill edit tour.mp4 --style real-estate --mood calm --out sfx-edit-tour
+
+Auto selects one preset for the whole clip. Confident food and property labels require local CLIP. Without these, speech coverage and cut or sweep rate guide the choice. Check analysis.json for profile, reason and transition intervals. The style can be overridden for mixed footage.
+
+| Style | Max independent anchors per 10 s | Effects trim |
+| --- | ---: | ---: |
+| dialogue | 3 | -4 dB |
+| real-estate | 4 | -3 dB |
+| food | 8 | -1 dB |
+| cinematic | 9 | 0 dB |
+| balanced | 7 | 0 dB |
+
+Confirmed semantic actions take priority in the density pass. Supporting accents share an anchor and are allowed in balanced and cinematic. At 10 samples per second, simple brightness ramps to or from black and brief flashes suppress generic transition sounds. Visually locked camera cues and confirmed actions survive this filter.
+
+Mood options are auto, neutral, calm, warm, energetic and dramatic. They influence selection among existing ranked transition sounds. Auto derives tone from pace and preset, without inferring personal emotions. The selected file depends on library coverage.
+
+quality.json includes review.technical_score. Start at 100, subtract 30 for each missing video or duration warning, 15 for each other QC warning, 5 for each consecutive file repeat under four seconds (up to 20) and 10 if cue starts exceed the preset density. The floor is zero. This diagnostic cannot judge artistic quality, action accuracy or missing opportunities. A deliberately quiet scene may score 100.

@@ -230,7 +230,7 @@ def balance(layers, events, fps, envelope, bed, *, studio_mode=False):
     return selected,levels,decisions
 
 
-def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False, scratch=None, bed_trim_db=0., space='auto', distance_m=1., scenes=()):
+def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False, scratch=None, bed_trim_db=0., space='auto', distance_m=1., scenes=(), profile=None):
     catalog = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
     if (root/'phase2/sounds.json').is_file():
         catalog.extend(json.loads((root/'phase2/sounds.json').read_text(encoding='utf-8')))
@@ -251,6 +251,10 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         layers,levels,decisions = balance(layers,events,fps,envelope,bed,studio_mode=studio_mode)
         if audit is not None:
             audit.extend(decisions)
+    if profile:
+        import edit_style
+        layers = edit_style.budget(layers,profile,fps,context,audit)
+        bed_trim_db += profile['trim_db']
     shape = (round(length*RATE),2)
     mix = (np.memmap(scratch,dtype=np.float32,mode='w+',shape=shape)
            if scratch is not None else np.zeros(shape,np.float32))
@@ -273,7 +277,14 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
             ranked = studio.rank(kind,candidates,root,previous.get(kind),recent,frame,fps,strength,confidence)
             if ranked:
                 fresh = [s for s in ranked if s not in recent or frame-recent[s]>=fps*4]
-                options = (fresh or ranked)[:1]
+                pool = fresh or ranked
+                if profile:
+                    hints = {'calm':('soft','airy'), 'warm':('soft','medium'),
+                             'energetic':('fast','firm'), 'dramatic':('deep','heavy','boom')}
+                    words = hints.get(profile['mood'],())
+                    preferred = [s for s in pool[:5] if any(w in Path(s).stem for w in words)]
+                    pool = preferred or pool
+                options = pool[:1]
         if not options:
             raise ValueError('Missing licensed audio for '+kind)
         name = min(options,key=lambda s:recent.get(s,-1))
