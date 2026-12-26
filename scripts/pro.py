@@ -230,7 +230,7 @@ def balance(layers, events, fps, envelope, bed, *, studio_mode=False):
     return selected,levels,decisions
 
 
-def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False, scratch=None, bed_trim_db=0.):
+def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None, studio_mode=False, scratch=None, bed_trim_db=0., space='auto', distance_m=1., scenes=()):
     catalog = json.loads((root/'manifest.json').read_text(encoding='utf-8'))
     if (root/'phase2/sounds.json').is_file():
         catalog.extend(json.loads((root/'phase2/sounds.json').read_text(encoding='utf-8')))
@@ -259,6 +259,7 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
     previous = {}
     if studio_mode:
         import studio
+        import sound_design
         pulses = studio.beats(bed if bed is not None else [])
         candidates = [m for m in catalog if m.get('license') and m.get('file')]
         changes = {e['frame']:e.get('change',0) for e in events}
@@ -271,7 +272,8 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
             confidence = float(np.interp(frame/fps/.03,np.arange(len(envelope)),envelope))
             ranked = studio.rank(kind,candidates,root,previous.get(kind),recent,frame,fps,strength,confidence)
             if ranked:
-                options = ranked[:1]
+                fresh = [s for s in ranked if s not in recent or frame-recent[s]>=fps*4]
+                options = (fresh or ranked)[:1]
         if not options:
             raise ValueError('Missing licensed audio for '+kind)
         name = min(options,key=lambda s:recent.get(s,-1))
@@ -295,7 +297,10 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         detail = context.get((frame, custom))
         if detail:
             target = float(detail['time'])
-            x = x[:max(1,round(detail['duration']*RATE))]
+            if studio_mode and detail.get('sustain') and detail['reason'] in ('food_frying','fire_burning'):
+                x = sound_design.texture(x, max(1,round(min(length-target,detail['sustain'])*RATE)), RATE)
+            else:
+                x = x[:max(1,round(detail['duration']*RATE))]
         anchor = round(target*RATE)
         peak = int(np.argmax(np.abs(x))) if not custom else 0
         if studio_mode and not custom and len(x)>RATE:
@@ -325,14 +330,41 @@ def build(events, fps, length, root, envelope, base=(), *, bed=None, audit=None,
         gain += levels.get((frame,kind),0) + bed_trim_db
         if detail:
             gain = min(gain + detail['context_trim_db'], detail['gain_db'])
+        if studio_mode:
+            distance = (detail or {}).get('distance_m', distance_m)
+            distance_trim = -min(24.,20*math.log10(max(1.,distance)))
+            gain += distance_trim
         a *= 10**((gain-duck)/20)
-        pan = np.linspace(-.42*direction,.42*direction,len(a))
-        mix[start:start+len(a),0] += a*np.sqrt(1-pan)
-        mix[start:start+len(a),1] += a*np.sqrt(1+pan)
+        if studio_mode:
+            scene = max((r for r in scenes if r.get('object') in ('room','outdoors')
+                         and 0<=target-r['time']<=3),
+                        key=lambda r:r['time'],default={})
+            room = space=='room' or (space=='auto' and scene.get('object')=='room'
+                                    and scene.get('confidence',0)>=.8)
+            position = None
+            if detail and 'screen_x' in detail:
+                position = (detail['screen_x']-.5)*1.4
+            if kind=='accent':
+                direction = next((e.get('pan',0) for e in events if e['frame']==parent and e['kind']=='sweep'),0)
+            body = kind=='accent' and strength>=19 and np.max(duck)<4.5
+            if body:
+                low = sound_design.impact_body(a,RATE)
+                a[:len(low)] += low
+            stereo,pan_start,pan_end = sound_design.spatialize(a,direction,kind,room,RATE,position)
+            if room and fade:
+                stereo[-fade:] *= np.linspace(1,0,fade)[:,None]
+            mix[start:start+len(a)] += stereo
+        else:
+            pan = np.linspace(-.42*direction,.42*direction,len(a))
+            mix[start:start+len(a),0] += a*np.sqrt(1-pan)
+            mix[start:start+len(a),1] += a*np.sqrt(1+pan)
+            pan_end = pan[-1]
         cues.append(dict(time=round(start/RATE,6),file=name,reason=kind,frame=frame,
                          duration=round(len(a)/RATE,6),gain_db=round(float(gain),2),
-                         duck_db=round(float(duck.mean()),2),pan_end=round(float(pan[-1]),3)))
+                         duck_db=round(float(duck.mean()),2),pan_end=round(float(pan_end),3)))
         if studio_mode:
+            cues[-1].update(pan_start=round(pan_start,3),space='room' if room else 'dry',
+                            impact_body=bool(body),distance_trim_db=round(distance_trim,2),looped=len(x)>len(cache[name]))
             if detail:
                 cues[-1]['action'] = detail['reason']
                 cues[-1]['context_trim_db'] = detail['context_trim_db']

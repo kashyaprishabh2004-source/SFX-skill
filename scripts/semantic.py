@@ -104,9 +104,9 @@ def plan(report, library, observations):
         evidence = str(row.get('evidence') or '').strip()[:240]
         audit.append(dict(time=t, confidence=confidence, object=obj, action=action,
                           evidence=evidence, status='review'))
-        for key, low, high in [('end', t, report['duration']), ('motion', 0, 1)]:
+        for key, low, high in [('end', t, report['duration']), ('motion', 0, 1), ('screen_x', -1, 1), ('distance_m', 0, 1000)]:
             value = row.get(key)
-            if type(value) in (int, float) and low < value <= high:
+            if type(value) in (int, float) and (0 <= value <= 1 if key=='screen_x' else low < value <= high):
                 audit[-1][key] = value
     manifest = json.loads((library/'manifest.json').read_text(encoding='utf-8'))
     extra = library/'phase2'/'sounds.json'
@@ -139,7 +139,8 @@ def plan(report, library, observations):
         if not matches:
             row['status'] = 'missing_sound'
             continue
-        _, name, d, peak = min(matches)
+        recent = {c['file'] for c in chosen if abs(t-c['time']) < 8}
+        _, name, d, peak = min(matches, key=lambda m: (m[1] in recent, m))
         gain = round(max(-36, min(-12, -24-20*math.log10(peak))), 1)
         limit = report['duration']
         if action in CONTINUOUS:
@@ -150,6 +151,11 @@ def plan(report, library, observations):
             trim -= 3
         chosen.append(dict(time=t, file=name, duration=min(d, limit-t),
                            gain_db=max(-36, gain+trim), reason=action, context_trim_db=trim))
+        if action in {'food_frying','fire_burning'} and 'end' in row:
+            chosen[-1]['sustain'] = limit-t
+        for key in ('screen_x','distance_m'):
+            if key in row:
+                chosen[-1][key] = row[key]
         row.update(status='matched', file=name)
         if len(chosen) == 100:
             break
