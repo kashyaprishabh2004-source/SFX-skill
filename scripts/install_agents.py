@@ -8,15 +8,12 @@ LOCATIONS = {"codex": ".agents", "claude": ".claude", "cursor": ".cursor"}
 
 def install(root, agents):
     root = root.resolve()
-    source = (root / "SKILL.md").read_text(encoding="utf8")
-    if not source.startswith("---\nname: sfx-skill\ndescription: ") or "\n---\n" not in source:
-        raise ValueError("Check SKILL.md front matter")
-    header, body = source.split("\n---\n", 1)
-    content = (header + "\n---\n" +
-               "Use the SFX Skill checkout root three directories above this file "
-               "for all relative commands, documents and library paths. Resolve the "
-               "user's input and output paths before changing directories. Keep media "
-               "local unless the user explicitly authorizes an upload.\n\n" + body)
+    source = root / ".agents/skills/sfx-skill/SKILL.md"
+    if source.resolve() != source:
+        raise ValueError("Refusing redirected source")
+    content = source.read_text(encoding="utf8")
+    if not content.startswith("---\nname: sfx-skill\ndescription: ") or "\n---\n" not in content:
+        raise ValueError("Check agent SKILL.md front matter")
     paths = []
     for agent in dict.fromkeys(agents):
         path = root / LOCATIONS[agent] / "skills" / "sfx-skill" / "SKILL.md"

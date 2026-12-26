@@ -5,7 +5,7 @@ Open a trusted SFX Skill checkout as your workspace. Install Python 3.12 and FFm
     python -m pip install ".[edit]"
     python scripts/install_agents.py all
 
-Replace all with codex, claude or cursor for a single host. This checkout tool copies project instructions only. It leaves global settings alone. A standalone wheel does not include the checkout, instructions or audio. Keep generated files local. If instructions change, review and move the old copies before rerunning.
+Codex and Claude Code instructions already ship in the checkout. The helper uses the Codex instructions as the template and adds missing files such as Cursor's. Replace all with codex, claude or cursor for a single host. This checkout tool copies project instructions only. It leaves global settings alone. A standalone wheel does not include the checkout, instructions or audio. Review the template before copying it. If instructions change, review and move the old copies before rerunning.
 
 | Host | Project file | Verification |
 | --- | --- | --- |
