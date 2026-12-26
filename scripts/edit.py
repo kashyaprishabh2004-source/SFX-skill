@@ -6,6 +6,7 @@ import os
 from fractions import Fraction
 from pathlib import Path
 import tempfile
+import subprocess
 
 import cv2
 import numpy as np
@@ -183,6 +184,36 @@ def speaker_scene(observations):
         for row in observations)
 
 
+def verify_mix(src, tmp, has_audio, duration):
+    """Allow one bounded adjustment from the source, retaining the safer result."""
+    output = tmp/'final.mp4'
+    first = studio.check(output,duration)
+    level,peak = first.get('lufs'),first.get('true_peak_dbtp')
+    if (duration<3 or level is None or peak is None or not -40<level<0 or
+            not -60<peak<=0 or not first.get('warnings') or
+            set(first['warnings'])-{'review loudness','review true peak'}):
+        return first
+    delta = round(max(-4.,min(3.,-14-level,-1.8-peak)),2)
+    if abs(delta)<.1:
+        return first
+    candidate = tmp/'adjusted.mp4'
+    try:
+        pro.encode_mix(src,tmp/'effects.wav',candidate,has_audio,duration,True,delta)
+        second = studio.check(candidate,duration)
+    except (OSError,subprocess.CalledProcessError) as error:
+        return dict(first,mastering_retry=dict(accepted=False,error=type(error).__name__))
+    new_level,new_peak = second.get('lufs'),second.get('true_peak_dbtp')
+    accept = (new_level is not None and new_peak is not None and new_peak<=-1
+              and not second['warnings'] and
+              (peak>-1 or abs(new_level+14)<abs(level+14)))
+    if accept:
+        candidate.replace(output)
+    result = dict(second if accept else first)
+    result['mastering_retry'] = dict(initial_lufs=level,initial_peak_dbtp=peak,
+                                     adjustment_db=delta,accepted=accept)
+    return result
+
+
 def finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,motion,
            observations,reference=None):
     import perception
@@ -232,7 +263,7 @@ def finish(src,out,root,fps,duration,features,has_audio,words,loudness,events,mo
             pro.render(src,tmp/'effects.wav',tmp/'final.mp4',has_audio,mix,master_source=loudness is not None and loudness>-65)
         finally:
             del mix
-        qc = studio.check(tmp/'final.mp4',duration)
+        qc = verify_mix(src,tmp,has_audio,duration)
         save(out/'quality.json',qc)
         if reference:
             save(out/'output-benchmark.json',pipeline.compare(tmp/'final.mp4',reference))

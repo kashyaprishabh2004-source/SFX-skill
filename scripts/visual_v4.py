@@ -100,7 +100,8 @@ def align(data,events,observations,fps,gestures=()):
     for move in data['camera']:
         near = [e for e in events if e['kind'] in ('sweep','cut') and
                 move['start']-2<=e['frame']<=move['end']+2]
-        if len(near)>1:
+        if len(near)>1 or any(e['kind']=='cut' and not move['start']<=e['frame']<=move['end']
+                              for e in near):
             continue
         cue = dict(kind='sweep',frame=move['frame'],pan=0,change=12,visual_lock=True)
         if near:
@@ -123,8 +124,14 @@ def align(data,events,observations,fps,gestures=()):
             continue
         section = options[0]
         peak = max(section,key=lambda p:p[4])
-        frame, x, _, size, _ = peak
+        frame = peak[0]
+        # One unstable contour should not move the sound or change its level.
+        neighborhood = [p for p in section if abs(p[0]-frame)<=2]
+        x = float(np.median([p[1] for p in neighborhood]))
+        size = float(np.median([p[3] for p in section]))
         # Feature cluster size is a relative depth proxy, never metric depth.
+        if size<=0 or not math.isfinite(size):
+            continue
         row['relative_distance'] = round(float(np.clip(.24/size,1,2)),3)
         row['screen_x'] = x
         pinch = [g for g in gestures if g['kind']=='pinch' and abs(g['frame']-frame)<=fps*.1
