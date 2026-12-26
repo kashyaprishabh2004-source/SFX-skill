@@ -42,3 +42,13 @@ class DialogueTests(unittest.TestCase):
         self.assertTrue(restart[0]["review_required"])
         self.assertFalse(detect("Rent this home for only £2000 per month",
                                 "Rent this home for only £2500 per month"))
+
+    def test_reveal_requires_stability_and_preserves_onset(self):
+        row = (20, 30, 60, np.zeros((8, 65)))
+        frames = [np.zeros((80, 120), np.uint8)] * 8
+        for duration in (1, 6):
+            masks = [[]] * 2 + [[row]] * duration + [[]] * (6-duration)
+            with patch.object(pro, "line_mask", side_effect=masks):
+                result = pro.inspect(iter(frames), 30)
+            expected = [] if duration == 1 else [dict(frame=2, kind="reveal")]
+            self.assertEqual(result, expected)
