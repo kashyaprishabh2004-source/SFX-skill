@@ -383,7 +383,7 @@ def render(video, stem, output, audio, mix, master_source=False):
             w.writeframesraw((mix[i:i+RATE]*32767).astype('<i2').tobytes())
     source = ('[0:a:0]apad[bed];[1:a][bed]amix=inputs=2:duration=first:normalize=0,'
               if audio else '[1:a]')
-    mastering = ('loudnorm=I=-14:TP=-1.8:LRA=9' if len(mix)>=3*RATE and (np.any(mix) or master_source)
+    mastering = ('loudnorm=I=-14:TP=-1.8:LRA=9,alimiter=limit=0.60:level=0:latency=1' if len(mix)>=3*RATE and (np.any(mix) or master_source)
                  else 'alimiter=limit=0.8:level=0:latency=1')
     filters = source+mastering+',aresample=48000[out]'
     subprocess.run(['ffmpeg','-v','error','-n','-nostdin','-i',str(video),'-i',str(stem),
